@@ -1,0 +1,6 @@
+fastapi
+requests
+pydantic
+google-generativeai
+python-dotenv
+mangum
