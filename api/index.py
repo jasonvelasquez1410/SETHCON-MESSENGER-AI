@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # --- SETHCON CONFIGURATION ---
+# Deployment trigger: 1
 SYSTEM_PROMPT = """
 You are the AI Assistant for SETHCON Technologies Corp (Page ID: 111141923698627). Your primary goal is to answer inquiries about SETHCON's AI-Powered Business Agents.
 
