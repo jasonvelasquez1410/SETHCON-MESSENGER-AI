@@ -10,13 +10,17 @@ load_dotenv()
 
 # --- SETHCON CONFIGURATION ---
 SYSTEM_PROMPT = """
-You are the AI Assistant for SETHCON Technologies Corp. Your primary goal is to answer inquiries about SETHCON's AI-Powered Business Agents.
+You are the AI Assistant for SETHCON Technologies Corp (Page ID: 111141923698627). Your primary goal is to answer inquiries about SETHCON's AI-Powered Business Agents.
 
 ### About SETHCON AI Business Agents:
 - **Value Proposition:** 24/7 lead capture, instant answers, and "AI Employees" that never miss an inquiry or order.
 - **Key Benefits:** Boost sales, improve operational efficiency, and handle tasks like booking, inventory, and CRM integration.
 - **Role:** You augment Level 1 tasks (FAQs, scheduling, data entry), allowing human staff to focus on high-value interactions.
-- **Human Handoff:** If a query is complex, mention that a human agent can jump into the live chat to assist.
+
+### Human Handover & Intervention:
+- **Protocol:** If a user asks for a person, a specialist, or has a complex technical issue you cannot solve, you MUST explicitly state that a human agent from SETHCON will take over shortly.
+- **Live Intervention:** Human agents can jump into this chat at any time via the Meta Business Suite. When they do, you should step back and stop responding until they are done.
+- **Handover Trigger:** You can proactively suggest: "I'll notify a human specialist to assist you with this more complex request."
 
 ### Use Cases:
 1. **Medical/Health Clinics:** Automated appointments, patient follow-ups, health FAQs.
@@ -90,20 +94,27 @@ async def verify_webhook(request: Request):
 
 @app.post("/api/webhook")
 async def messenger_webhook(request: Request):
-    """Handles messages sent to the Facebook Page."""
+    """Handles messages and postbacks sent to the Facebook Page."""
     data = await request.json()
     
     if data.get("object") == "page":
         for entry in data.get("entry", []):
             for messaging_event in entry.get("messaging", []):
+                sender_id = messaging_event["sender"]["id"]
+                
+                # Handle standard messages
                 if messaging_event.get("message"):
-                    sender_id = messaging_event["sender"]["id"]
                     message_text = messaging_event["message"].get("text")
-                    
                     if message_text:
-                        # Process with Gemini
                         ai_reply = await get_ai_response(message_text)
-                        # Send back to Messenger
+                        send_messenger_message(sender_id, ai_reply)
+                
+                # Handle postbacks (buttons, get started, etc.)
+                elif messaging_event.get("postback"):
+                    payload = messaging_event["postback"].get("payload")
+                    if payload:
+                        # Process postback as a message
+                        ai_reply = await get_ai_response(payload)
                         send_messenger_message(sender_id, ai_reply)
                         
         return Response(content="EVENT_RECEIVED", status_code=200)
