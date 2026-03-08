@@ -89,9 +89,9 @@ async def verify_webhook(request: Request):
 
     if mode == "subscribe" and token == fb_verify_token:
         print("WEBHOOK_VERIFIED")
-        return Response(content=challenge, status_code=200)
+        return Response(content=challenge, media_type="text/plain")
     else:
-        return Response(status_code=403)
+        return Response(content="Verification failed", status_code=403)
 
 @app.post("/api/webhook")
 async def messenger_webhook(request: Request):
