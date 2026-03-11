@@ -8,7 +8,9 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# --- CLIENT REGISTRY (MOCKUP ENGINE) ---
+# --- DEPLOYMENT VERERIFICATION ---
+BUILD_ID = "SETHCON_FIX_2026_03_11_V2"
+# -----------------------------
 # Add new clients here to instantly create their branded demo links!
 CLIENT_CONFIGS = {
     "default": {
@@ -419,6 +421,7 @@ async def health():
     return {
         "status": "ok", 
         "persona": "SETHCON AI Assistant",
+        "build_id": BUILD_ID,
         "env_check": {
             "GEMINI_API_KEY": "SET" if os.getenv("GEMINI_API_KEY") else "MISSING",
             "FB_PAGE_ACCESS_TOKEN": "SET" if os.getenv("FB_PAGE_ACCESS_TOKEN") else "MISSING",
