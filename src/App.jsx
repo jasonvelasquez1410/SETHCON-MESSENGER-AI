@@ -1,138 +1,311 @@
 import React, { useState, useEffect, useRef } from 'react';
+import Vapi from '@vapi-ai/web';
+
+const vapi = new Vapi('012fbe2f-192f-44f3-a1b3-76db83ce299c');
 
 const App = () => {
-    const [messages, setMessages] = useState([
-        { role: 'model', content: "Hello! I'm your digital assistant for Disciple Brew. How can I help you today?" }
-    ]);
+    const [view, setView] = useState('demo'); // 'demo' or 'builder'
+    const [clientConfig, setClientConfig] = useState(null);
+    const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
+    const [isCalling, setIsCalling] = useState(false);
+    const [vapiStatus, setVapiStatus] = useState('idle');
+    const [isThinking, setIsThinking] = useState(false);
+    const [vapiError, setVapiError] = useState(null);
+
+    // Builder State
+    const [builderData, setBuilderData] = useState({
+        id: 'new_client',
+        business_name: 'Client Name',
+        name: 'AI Name',
+        color: '#2563eb',
+        logo: 'CN',
+        knowledge: ''
+    });
+
     const messagesEndRef = useRef(null);
+    const scrollContainerRef = useRef(null);
 
     useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-    }, [messages]);
+        const params = new URLSearchParams(window.location.search);
+        const mode = params.get('mode');
+        if (mode === 'builder') {
+            setView('builder');
+            return;
+        }
+
+        const fetchConfig = async () => {
+            const clientId = params.get('client') || 'default';
+            try {
+                const res = await fetch(`/api/config?client=${clientId}`);
+                const theme = await res.json();
+                setClientConfig(theme);
+                document.title = `${(theme.business_name || theme.name)} - Demo`;
+
+                setMessages([{
+                    role: 'model',
+                    content: theme.id === 'default'
+                        ? "Hello! I'm your SETHCON AI Assistant. How can I help you today?"
+                        : `Hello! I'm your ${theme.business_name || theme.name} AI Assistant. How can I help you today?`
+                }]);
+            } catch (err) {
+                console.error("Failed to fetch config:", err);
+            }
+        };
+
+        fetchConfig();
+
+        window.vapi = vapi;
+        vapi.on('call-start', () => { setVapiStatus('active'); setIsCalling(true); setVapiError(null); });
+        vapi.on('call-end', () => { setVapiStatus('idle'); setIsCalling(false); });
+        vapi.on('speech-start', () => setIsThinking(true));
+        vapi.on('speech-end', () => setIsThinking(false));
+        vapi.on('error', (e) => { setVapiStatus('error'); setVapiError(e.message || "Connection Error"); setIsCalling(false); });
+    }, []);
+
+    useEffect(() => {
+        if (scrollContainerRef.current) {
+            scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
+        }
+    }, [messages, isLoading]);
+
+    const toggleCall = async () => {
+        if (isCalling || vapiStatus === 'active') { vapi.stop(); return; }
+        try {
+            setVapiStatus('calling');
+            await vapi.start(clientConfig.vapi_assistant_id);
+            setTimeout(() => {
+                setVapiStatus(p => (p === 'calling' ? 'idle' : p));
+            }, 15000);
+        } catch (err) {
+            setVapiStatus('error');
+            setVapiError(err.message || "Failed to start call");
+        }
+    };
 
     const sendMessage = async (e) => {
         e.preventDefault();
         if (!input.trim()) return;
-
         const userMessage = { role: 'user', content: input };
         setMessages(prev => [...prev, userMessage]);
         setInput('');
         setIsLoading(true);
 
         try {
-            const response = await fetch('/api/chat', {
+            const res = await fetch('/api/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     message: input,
-                    history: messages.map(m => ({ role: m.role, parts: [{ text: m.content }] }))
+                    client_id: clientConfig.id,
+                    history: messages.map(m => ({ role: m.role, content: m.content }))
                 })
             });
-            const data = await response.json();
+            const data = await res.json();
             setMessages(prev => [...prev, { role: 'model', content: data.reply }]);
-        } catch (error) {
-            setMessages(prev => [...prev, { role: 'model', content: "Sorry, I encountered an error. Please make sure the backend is running and your API key is set." }]);
+        } catch (err) {
+            setMessages(prev => [...prev, { role: 'model', content: "Error connecting to AI." }]);
         } finally {
             setIsLoading(false);
         }
     };
 
+    if (view === 'builder') {
+        const generatedJson = `    "${builderData.id}": {
+        "name": "${builderData.name}",
+        "business_name": "${builderData.business_name}",
+        "primary_services": "...",
+        "brand_color": "${builderData.color}",
+        "logo": "${builderData.logo}",
+        "voice_avatar": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
+        "vapi_assistant_id": "ce73e028-b7d4-478c-853b-c49221077e58",
+        "custom_knowledge": """${builderData.knowledge}"""
+    },`;
+
+        return (
+            <div style={{ padding: '40px', maxWidth: '800px', margin: '0 auto', fontFamily: 'Inter, sans-serif' }}>
+                <h1 style={{ fontWeight: '800', fontSize: '32px', marginBottom: '10px' }}>🚀 Mockup Generator</h1>
+                <p style={{ color: '#666', marginBottom: '30px' }}>Fill this out to generate a new branded AI Demo.</p>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '30px' }}>
+                    <div>
+                        <label style={styles.label}>Client ID (Link Slug)</label>
+                        <input style={styles.inputBuilder} value={builderData.id} onChange={e => setBuilderData({ ...builderData, id: e.target.value })} placeholder="e.g. coffee_shop" />
+                    </div>
+                    <div>
+                        <label style={styles.label}>Business Name</label>
+                        <input style={styles.inputBuilder} value={builderData.business_name} onChange={e => setBuilderData({ ...builderData, business_name: e.target.value })} placeholder="e.g. Brewed Awakenings" />
+                    </div>
+                    <div>
+                        <label style={styles.label}>AI Name</label>
+                        <input style={styles.inputBuilder} value={builderData.name} onChange={e => setBuilderData({ ...builderData, name: e.target.value })} placeholder="e.g. Sethcon" />
+                    </div>
+                    <div>
+                        <label style={styles.label}>Brand Color</label>
+                        <input type="color" style={{ ...styles.inputBuilder, height: '40px', padding: '2px' }} value={builderData.color} onChange={e => setBuilderData({ ...builderData, color: e.target.value })} />
+                    </div>
+                    <div>
+                        <label style={styles.label}>Logo Details (2 Letters)</label>
+                        <input style={styles.inputBuilder} value={builderData.logo} onChange={e => setBuilderData({ ...builderData, logo: e.target.value.toUpperCase() })} maxLength={2} />
+                    </div>
+                </div>
+
+                <label style={styles.label}>Business Knowledge (Menu, Hours, FAQ)</label>
+                <textarea style={{ ...styles.inputBuilder, height: '150px' }} value={builderData.knowledge} onChange={e => setBuilderData({ ...builderData, knowledge: e.target.value })} placeholder="Paste the menu or website info here..." />
+
+                <div style={{ marginTop: '40px', padding: '30px', backgroundColor: '#f8fafc', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+                    <h3 style={{ fontWeight: 'bold', marginBottom: '15px' }}>✅ Your Demo is Ready!</h3>
+                    <p style={{ fontSize: '14px', marginBottom: '10px' }}><strong>1. Share this Link:</strong></p>
+                    <code style={{ display: 'block', backgroundColor: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #ddd', marginBottom: '20px' }}>
+                        https://sethcon-messenger-ai.vercel.app/?client={builderData.id}
+                    </code>
+
+                    <p style={{ fontSize: '14px', marginBottom: '10px' }}><strong>2. Copy this Code into api/index.py:</strong></p>
+                    <pre style={{ backgroundColor: '#1e293b', color: '#fff', padding: '20px', borderRadius: '12px', fontSize: '12px', overflowX: 'auto' }}>
+                        {generatedJson}
+                    </pre>
+                </div>
+                <div style={{ textAlign: 'center', marginTop: '30px' }}>
+                    <a href="/" style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 'bold' }}>← Back to Demo</a>
+                </div>
+            </div>
+        );
+    }
+
+    if (!clientConfig) return <div style={{ display: 'flex', height: '100vh', alignItems: 'center', justifyContent: 'center' }}>🚀 Loading Engine...</div>;
+
     return (
-        <div className="flex flex-col h-screen bg-gray-100 font-sans">
-            <div className="bg-white border-b p-4 shadow-sm font-bold text-lg flex items-center">
-                <div className="w-8 h-8 bg-blue-600 rounded-full mr-3 flex items-center justify-center text-white text-xs">DB</div>
-                Disciple Brew AI Assistant
-            </div>
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                {messages.map((m, i) => (
-                    <div key={i} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                        <div className={`max-w-[75%] px-4 py-2 rounded-2xl shadow-sm ${m.role === 'user' ? 'bg-blue-600 text-white rounded-tr-none' : 'bg-white text-gray-800 rounded-tl-none border border-gray-200'}`}>
-                            {m.content}
+        <div style={styles.container}>
+            <header style={styles.header}>
+                <div style={styles.logoText}>
+                    {(clientConfig.business_name || clientConfig.name).toUpperCase().replace(/\s/g, '')}
+                    <span style={{ color: clientConfig.color }}>DEMO</span>
+                </div>
+                <div style={styles.headerInfo}>
+                    <div style={styles.headerTitle}>NEVER MISS A CALL AGAIN!</div>
+                    <div style={styles.headerSubtitle}>{(clientConfig.business_name || clientConfig.name)} Live Demo</div>
+                </div>
+                <div style={styles.headerIcon}>🎙️</div>
+            </header>
+
+            <main style={styles.main}>
+                <div style={styles.sidebar}>
+                    <h1 style={styles.h1}>AI Chat <br /><span style={{ color: '#2563eb' }}>Employee</span></h1>
+                    <p style={styles.p}>Available 24/7 to handle leads.</p>
+                </div>
+
+                <div className="iphone-frame" style={styles.iphoneContainer}>
+                    <div style={styles.iphoneNotch}></div>
+                    <div style={styles.iphoneScreen}>
+                        <div style={styles.chatApp}>
+                            <div style={styles.chatHeader}>
+                                <div style={{ ...styles.avatarSmall, backgroundColor: clientConfig.color }}>{clientConfig.logo}</div>
+                                <div>
+                                    <div style={styles.chatName}>{clientConfig.name}</div>
+                                    <div style={styles.chatStatus}>● Online</div>
+                                </div>
+                            </div>
+
+                            <div ref={scrollContainerRef} style={styles.messagesList} className="scrollbar-hidden">
+                                {messages.map((m, i) => (
+                                    <div key={i} style={{ ...styles.messageRow, justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
+                                        <div style={{
+                                            ...styles.bubble,
+                                            backgroundColor: m.role === 'user' ? clientConfig.color : '#fff',
+                                            color: m.role === 'user' ? '#fff' : '#1f2937',
+                                            border: m.role === 'user' ? 'none' : '1px solid #e5e7eb',
+                                            borderRadius: m.role === 'user' ? '14px 14px 2px 14px' : '14px 14px 14px 2px'
+                                        }}>
+                                            {m.content}
+                                        </div>
+                                    </div>
+                                ))}
+                                {isLoading && <div style={styles.typing}>Thinking...</div>}
+                                <div ref={messagesEndRef} style={{ height: '10px' }}></div>
+                            </div>
+
+                            {isCalling ? (
+                                <div style={{ ...styles.inputArea, justifyContent: 'center', backgroundColor: '#f0fdf4', color: '#166534', fontSize: '11px', fontWeight: 'bold' }}>
+                                    🎙️ Live Voice Call in Progress...
+                                </div>
+                            ) : (
+                                <form onSubmit={sendMessage} style={styles.inputArea}>
+                                    <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type a message..." style={styles.input} disabled={isLoading} />
+                                    <button type="submit" style={{ ...styles.sendButton, backgroundColor: clientConfig.color, opacity: isLoading ? 0.6 : 1 }} disabled={isLoading}>✈️</button>
+                                </form>
+                            )}
                         </div>
                     </div>
-                ))}
-                {isLoading && (
-                    <div className="flex justify-start">
-                        <div className="bg-white text-gray-500 px-4 py-2 rounded-2xl border border-gray-200 italic text-sm">
-                            Assistant is typing...
-                        </div>
+                </div>
+
+                <div style={styles.voiceCard}>
+                    <span style={styles.badge}>Voice Employee</span>
+                    <h2 style={styles.h2}>AI Voice Employee</h2>
+                    <div style={styles.imageContainer}>
+                        <img src={clientConfig.voice_avatar} style={{ ...styles.avatarMain, filter: isCalling ? 'grayscale(0)' : 'grayscale(1)' }} alt="AI" />
+                        {isThinking && <div style={styles.thinkingOverlay}>{clientConfig.name} is thinking...</div>}
                     </div>
-                )}
-                <div ref={messagesEndRef} />
-            </div>
-            <form onSubmit={sendMessage} className="p-4 bg-white border-t flex space-x-2">
-                <input
-                    value={input}
-                    onChange={(e) => setInput(e.target.value)}
-                    className="flex-1 bg-gray-100 rounded-full px-5 py-2 outline-none focus:ring-2 focus:ring-blue-500"
-                    placeholder="Type a message..."
-                />
-                <button
-                    type="submit"
-                    disabled={isLoading || !input.trim()}
-                    className="bg-blue-600 hover:bg-blue-700 text-white rounded-full px-6 py-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                    Send
-                </button>
-            </form>
+                    <button onClick={toggleCall} style={{ ...styles.callButton, backgroundColor: isCalling ? '#ef4444' : '#22c55e' }}>
+                        {vapiStatus === 'calling' ? "Connecting..." : isCalling ? "End Voice Call" : "Start Live AI Call"}
+                    </button>
+                    {vapiError && <div style={styles.errorText}>⚠️ {vapiError}</div>}
+                </div>
+            </main>
+
             <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
-        body { font-family: 'Inter', sans-serif; }
-        .flex { display: flex; }
-        .flex-col { flex-direction: column; }
-        .h-screen { height: 100vh; }
-        .bg-gray-100 { background-color: #f3f4f6; }
-        .bg-white { background-color: #ffffff; }
-        .border-b { border-bottom-width: 1px; }
-        .p-4 { padding: 1rem; }
-        .shadow-sm { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); }
-        .font-bold { font-weight: 700; }
-        .text-lg { font-size: 1.125rem; }
-        .flex-1 { flex: 1 1 0%; }
-        .overflow-y-auto { overflow-y: auto; }
-        .space-y-4 > * + * { margin-top: 1rem; }
-        .justify-end { justify-content: flex-end; }
-        .justify-start { justify-content: flex-start; }
-        .max-w-\\[75\\%\\] { max-width: 75%; }
-        .px-4 { padding-left: 1rem; padding-right: 1rem; }
-        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
-        .rounded-2xl { border-radius: 1rem; }
-        .bg-blue-600 { background-color: #2563eb; }
-        .text-white { color: #ffffff; }
-        .rounded-tr-none { border-top-right-radius: 0px; }
-        .rounded-tl-none { border-top-left-radius: 0px; }
-        .text-gray-800 { color: #1f2937; }
-        .border { border-width: 1px; }
-        .border-gray-200 { border-color: #e5e7eb; }
-        .border-t { border-top-width: 1px; }
-        .space-x-2 > * + * { margin-left: 0.5rem; }
-        .bg-gray-100 { background-color: #f3f4f6; }
-        .rounded-full { border-radius: 9999px; }
-        .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
-        .outline-none { outline: 2px solid transparent; outline-offset: 2px; }
-        .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
-        .bg-blue-600 { background-color: #2563eb; }
-        .text-white { color: #ffffff; }
-        .rounded-full { border-radius: 9999px; }
-        .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
-        .transition-colors { transition-property: background-color, border-color, color, fill, stroke; transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1); transition-duration: 150ms; }
-        .mr-3 { margin-right: 0.75rem; }
-        .w-8 { width: 2rem; }
-        .h-8 { height: 2rem; }
-        .text-xs { font-size: 0.75rem; }
-        .items-center { align-items: center; }
-        .justify-center { justify-content: center; }
-        .italic { font-style: italic; }
-        .text-sm { font-size: 0.875rem; }
-        .text-gray-500 { color: #6b7280; }
-        .hover\\:bg-blue-700:hover { background-color: #1d4ed8; }
-        .disabled\\:opacity-50:disabled { opacity: 0.5; }
-        .disabled\\:cursor-not-allowed:disabled { cursor: not-allowed; }
-      `}</style>
+                .scrollbar-hidden::-webkit-scrollbar { display: none; }
+                .iphone-frame {
+                    position: relative;
+                    width: 240px;
+                    height: 500px;
+                    background: #1a1a1b;
+                    border-radius: 36px;
+                    box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
+                    border: 8px solid #333;
+                }
+            `}</style>
         </div>
     );
+};
+
+const styles = {
+    container: { minHeight: '100vh', backgroundColor: '#fff', fontFamily: 'Inter, system-ui, sans-serif' },
+    header: { padding: '12px 24px', borderBottom: '1px solid #eee', display: 'flex', justifyContent: 'space-between', alignItems: 'center' },
+    logoText: { fontSize: '20px', fontWeight: '900', letterSpacing: '-1px' },
+    headerInfo: { textAlign: 'center' },
+    headerTitle: { fontSize: '10px', fontWeight: '800', color: '#333' },
+    headerSubtitle: { fontSize: '9px', color: '#666' },
+    headerIcon: { fontSize: '18px' },
+    main: { maxWidth: '1000px', margin: '0 auto', padding: '20px 20px', display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', gap: '30px' },
+    sidebar: { width: '180px', textAlign: 'center' },
+    h1: { fontSize: '32px', fontWeight: '800', margin: '0 0 10px 0' },
+    p: { fontSize: '14px', color: '#666' },
+    iphoneContainer: { flexShrink: 0 },
+    iphoneNotch: { position: 'absolute', top: 0, left: '50%', transform: 'translateX(-50%)', width: '110px', height: '20px', backgroundColor: '#1a1a1b', borderRadius: '0 0 14px 14px', zIndex: 10 },
+    iphoneScreen: { position: 'absolute', top: '2px', left: '2px', right: '2px', bottom: '2px', borderRadius: '28px', overflow: 'hidden', backgroundColor: '#fff' },
+    chatApp: { display: 'flex', flexDirection: 'column', height: '100%' },
+    chatHeader: { padding: '32px 14px 10px 14px', borderBottom: '1px solid #f0f0f0', display: 'flex', alignItems: 'center' },
+    avatarSmall: { width: '32px', height: '32px', borderRadius: '50%', marginRight: '10px', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 'bold' },
+    chatName: { fontSize: '11px', fontWeight: 'bold' },
+    chatStatus: { fontSize: '9px', color: '#22c55e', fontWeight: 'bold' },
+    messagesList: { flex: 1, padding: '16px 12px', overflowY: 'auto', backgroundColor: '#f9f9f9', display: 'flex', flexDirection: 'column', gap: '8px' },
+    messageRow: { display: 'flex', width: '100%', margin: '2px 0' },
+    bubble: { maxWidth: '85%', padding: '10px 14px', fontSize: '13px', lineHeight: '1.4', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' },
+    typing: { fontSize: '10px', color: '#999', fontStyle: 'italic', paddingLeft: '12px' },
+    inputArea: { padding: '8px 14px', borderTop: '1px solid #eee', display: 'flex', gap: '6px', paddingBottom: '24px' },
+    input: { flex: 1, padding: '8px 12px', borderRadius: '20px', border: '1px solid #ddd', fontSize: '12px', outline: 'none' },
+    sendButton: { width: '32px', height: '32px', borderRadius: '50%', border: 'none', color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '14px' },
+    voiceCard: { width: '240px', padding: '24px', border: '1px solid #eee', borderRadius: '24px', boxShadow: '0 10px 25px rgba(0,0,0,0.05)', textAlign: 'center' },
+    badge: { fontSize: '9px', fontWeight: 'bold', backgroundColor: '#f0f7ff', color: '#2563eb', padding: '2px 8px', borderRadius: '10px', textTransform: 'uppercase' },
+    h2: { fontSize: '20px', fontWeight: '800', margin: '10px 0' },
+    imageContainer: { width: '100%', aspectRatio: '1/1', borderRadius: '18px', overflow: 'hidden', margin: '15px 0', position: 'relative' },
+    avatarMain: { width: '100%', height: '100%', objectFit: 'cover', transition: 'filter 0.5s' },
+    thinkingOverlay: { position: 'absolute', bottom: 0, left: 0, right: 0, background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: '10px', padding: '4px' },
+    callButton: { width: '100%', padding: '12px', borderRadius: '12px', border: 'none', color: '#fff', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', transition: 'transform 0.1s' },
+    errorText: { fontSize: '9px', color: '#ef4444', marginTop: '8px' },
+    label: { display: 'block', fontSize: '12px', fontWeight: 'bold', color: '#475569', marginBottom: '8px' },
+    inputBuilder: { width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '14px', outline: 'none', boxSizing: 'border-box' }
 };
 
 export default App;
