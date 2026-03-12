@@ -9,7 +9,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_FIX_2026_03_11_V2"
+BUILD_ID = "SETHCON_RECONNECT_VERIFY_V3"
 # -----------------------------
 # Add new clients here to instantly create their branded demo links!
 CLIENT_CONFIGS = {
