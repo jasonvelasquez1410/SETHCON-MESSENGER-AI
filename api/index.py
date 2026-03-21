@@ -324,7 +324,14 @@ async def messenger_webhook(request: Request, background_tasks: BackgroundTasks)
 
 async def process_messenger_event(sender_id: str, messaging_event: dict):
     """Heavy background task for AI processing and sending replies."""
+    global MARKETING_GROUP_ID, CURRENT_DRAFT
     try:
+        # Safely initialize global variables if not defined in memory
+        if 'MARKETING_GROUP_ID' not in globals():
+            globals()['MARKETING_GROUP_ID'] = None
+        if 'CURRENT_DRAFT' not in globals():
+            globals()['CURRENT_DRAFT'] = None
+
         # Handle standard messages
         if messaging_event.get("message"):
             message_text = messaging_event["message"].get("text")
@@ -341,6 +348,46 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
             if message_text:
                 print(f"DEBUG: User message: {message_text}")
                 
+                # --- OUTBOUND MARKETING WORKFLOW COMMANDS ---
+                if message_text.lower() == "/set_marketing_group":
+                    globals()['MARKETING_GROUP_ID'] = sender_id
+                    send_messenger_message(sender_id, "✅ Marketing Group ID locked! I will now send all drafted Facebook posts to this chat for approval.")
+                    return
+                
+                if message_text.lower().startswith("/draft_post"):
+                    globals()['MARKETING_GROUP_ID'] = sender_id # Auto-lock if they use the draft command
+                    topic = message_text.replace("/draft_post", "").strip()
+                    if not topic:
+                        topic = "SETHCON's ₱25,000 AI Business Agent for 24/7 Lead Capture"
+                    
+                    prompt = f"Write a professional, high-converting Facebook post for SETHCON Technologies Corp. about: {topic}. Include emojis, a call to action asking them to message us, and hashtags like #SETHCON #AI #Automation. Return ONLY the post content, no extra talk."
+                    draft = await get_ai_response(prompt)
+                    globals()['CURRENT_DRAFT'] = draft
+                    
+                    send_messenger_message(sender_id, f"📝 **NEW DRAFT for Approval:**\n\n{draft}\n\n👉 Reply with 'Approve' to publish instantly, or type your requested changes (e.g., 'Make it shorter').")
+                    return
+                
+                # If we are in the Marketing Group and they are giving feedback or approving
+                if globals()['MARKETING_GROUP_ID'] == sender_id and globals()['CURRENT_DRAFT']:
+                    if message_text.lower() in ["approve", "approve.", '"approve"']:
+                        send_messenger_message(sender_id, "🚀 Publishing to Sethcon Facebook Page timeline now...")
+                        success = publish_to_facebook_page(globals()['CURRENT_DRAFT'])
+                        if success:
+                            send_messenger_message(sender_id, "✅ Published successfully!")
+                            globals()['CURRENT_DRAFT'] = None # Clear draft
+                        else:
+                            send_messenger_message(sender_id, "❌ Failed to publish. Check Vercel logs for Facebook Graph API errors.")
+                        return
+                    else:
+                        # Treat it as feedback to revise the draft
+                        send_messenger_message(sender_id, "✍️ Revising draft based on your feedback...")
+                        revision_prompt = f"Here is our current draft for a Facebook post:\n\n{globals()['CURRENT_DRAFT']}\n\nThe team provided this feedback: '{message_text}'. Rewrite the draft applying this feedback. Return ONLY the new post content."
+                        new_draft = await get_ai_response(revision_prompt)
+                        globals()['CURRENT_DRAFT'] = new_draft
+                        send_messenger_message(sender_id, f"📝 **REVISED DRAFT:**\n\n{new_draft}\n\n👉 Reply 'Approve' or ask for more changes.")
+                        return
+
+                # --- STANDARD INBOUND LOGIC ---
                 # COMMAND: Clear history if user says "/reset"
                 if message_text.lower() == "/reset":
                     MESSENGER_HISTORY[sender_id] = []
@@ -395,6 +442,23 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
         import traceback
         print(f"ERROR in process_messenger_event: {str(e)}")
         print(traceback.format_exc())
+
+def publish_to_facebook_page(post_text: str):
+    """Publishes a text post directly to the Sethcon Facebook Page Timeline."""
+    try:
+        # Sethcon Page ID: 111141923698627
+        url = f"https://graph.facebook.com/v19.0/111141923698627/feed"
+        payload = {
+            "message": post_text,
+            "access_token": fb_page_access_token
+        }
+        res = requests.post(url, data=payload)
+        print(f"DEBUG: FB Publish Response: {res.text}")
+        res.raise_for_status()
+        return True
+    except Exception as e:
+        print(f"Error publishing to Facebook timeline: {e}")
+        return False
 
 async def get_ai_response(user_message: str, history: list = [], system_instruction: str = ""):
     """Helper to get a response from Gemini with multi-model fallback."""
