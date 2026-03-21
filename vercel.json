@@ -5,8 +5,18 @@
             "destination": "/api/index.py"
         },
         {
+            "source": "/privacy",
+            "destination": "/privacy.html"
+        },
+        {
             "source": "/(.*)",
             "destination": "/index.html"
+        }
+    ],
+    "crons": [
+        {
+            "path": "/api/cron/marketing",
+            "schedule": "0 1 * * *"
         }
     ]
 }

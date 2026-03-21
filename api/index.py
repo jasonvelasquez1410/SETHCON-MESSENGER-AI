@@ -355,7 +355,7 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
                 # --- OUTBOUND MARKETING WORKFLOW COMMANDS ---
                 if message_text.lower() == "/set_marketing_group":
                     globals()['MARKETING_GROUP_ID'] = sender_id
-                    send_messenger_message(sender_id, "✅ Marketing Group ID locked! I will now send all drafted Facebook posts to this chat for approval.")
+                    send_messenger_message(sender_id, f"✅ Marketing Group ID locked!\n\nTo make the daily alarm permanent, copy this exact ID and save it as an Environment Variable in Vercel:\n\nName: MARKETING_GROUP_ID\nValue: {sender_id}")
                     return
                 
                 if message_text.lower().startswith("/draft_post"):
@@ -550,6 +550,28 @@ async def health():
         "env_check": {
             "GEMINI_API_KEY": "SET" if os.getenv("GEMINI_API_KEY") else "MISSING",
             "FB_PAGE_ACCESS_TOKEN": "SET" if os.getenv("FB_PAGE_ACCESS_TOKEN") else "MISSING",
-            "FB_VERIFY_TOKEN": "SET" if os.getenv("FB_VERIFY_TOKEN") else "MISSING"
+            "FB_VERIFY_TOKEN": "SET" if os.getenv("FB_VERIFY_TOKEN") else "MISSING",
+            "MARKETING_GROUP_ID": "SET" if os.getenv("MARKETING_GROUP_ID") else "MISSING"
         }
     }
+
+# --- DAILY CRON ENDPOINT ---
+@app.get("/api/cron/marketing")
+async def daily_marketing_cron(background_tasks: BackgroundTasks):
+    """Triggered daily by Vercel Cron to generate a post draft."""
+    group_id = os.getenv("MARKETING_GROUP_ID") or globals().get("MARKETING_GROUP_ID")
+    if not group_id:
+        print("CRITICAL: MARKETING_GROUP_ID not set. Cannot run daily cron.")
+        return {"status": "error", "message": "MARKETING_GROUP_ID not set"}
+
+    background_tasks.add_task(run_daily_marketing, group_id)
+    return {"status": "cron_started"}
+
+async def run_daily_marketing(group_id: str):
+    """Background task to generate and send the daily post."""
+    globals()['CURRENT_DRAFT'] = None
+    prompt = "Write a professional, high-converting Facebook post for SETHCON Technologies Corp. Focus randomly on either our ₱25k AI Chatbots OR our Security Systems. Include emojis, a call to action asking them to message us, and hashtags like #SETHCON. Return ONLY the post content."
+    draft = await get_ai_response(prompt)
+    globals()['CURRENT_DRAFT'] = draft
+    
+    send_messenger_message(group_id, f"⏰ **DAILY MARKETING ALARM!**\n\nGood morning team! Here is my idea for today's Facebook post:\n\n📝 **DRAFT:**\n{draft}\n\n👉 Reply 'Approve' to publish this immediately, or ask me for changes.")
