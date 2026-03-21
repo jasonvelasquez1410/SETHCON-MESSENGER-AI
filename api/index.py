@@ -1,6 +1,6 @@
 import os
 import requests
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import google.generativeai as genai
@@ -9,12 +9,12 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_RECONNECT_VERIFY_V3"
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V1"
 # -----------------------------
 # Add new clients here to instantly create their branded demo links!
 CLIENT_CONFIGS = {
     "default": {
-        "name": "SETHCON AI Assistant",
+        "name": "SETHCON",
         "business_name": "SETHCON Technologies",
         "primary_services": "AI Employees, Business Automation, Security Systems, IT Solutions.",
         "brand_color": "#2563eb",
@@ -22,71 +22,99 @@ CLIENT_CONFIGS = {
         "voice_avatar": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
         "vapi_assistant_id": "ce73e028-b7d4-478c-853b-ce016f4ecd452",
         "custom_knowledge": """
-SETHCON specializes in 24/7 lead capture and operation automation. We are an advanced automation agency providing digital staffing solutions.
+SETHCON specializes in 24/7 lead capture and operation automation. We provide advanced digital staffing solutions to automate business workflows.
 MISSION: To automate business operations and secure assets through advanced AI and IT solutions.
-CORE SERVICES: AI Employees, Business Automation, Security Systems, IT Solutions.
+
+CORE SERVICES & TAILORED BENEFITS:
+- AI BUSINESS AGENTS: 24/7 digital employees for Booking, CRM, Inventory, and Lead Capture.
+- DEEP INTEGRATION: Directly bridges with CRMs, Calendars (Google/Outlook), POS, and Inventory Databases. Architected by our Principal Developer Architect.
+- AI & HUMAN TEAMWORK: Clear protocols for human agent handoff and escalation to human supervisors. Staff can jump into live chats for complex issues at any time.
+- STAFF EFFICIENCY: Augments Level 1 tasks (FAQs, scheduling, data entry), allowing staff to focus on high-value client interactions.
+- SECURITY & COMPLIANCE: Prioritized security with Private Cloud/Network Deployment. Compliant with professional international standards.
+
+PRICING & INVESTMENT:
+- Standard FAQ/Lead Capture Agent: Starts at around ₱25,000.
+- Integrated "AI Business Agents" (Booking, CRM, Inventory): Typically ₱50,000 to ₱70,000+. (PHP)
+
+INDUSTRY USE CASES:
+- MEDICAL & HEALTH: Automated Appointments, Patient Follow-ups, Health FAQs.
+- LAW FIRMS & CONSULTANCIES: Client Intake & Screening, Consultation Booking, Project Updates.
+- RESTAURANTS & FOOD SERVICES: Table Reservations, Menu & Ordering FAQs, Special Offer Alerts.
+- RETAIL & E-COMMERCE: Product FAQs, Order Tracking, Inventory Status.
 """
     },
     "sethcon": {
-        "name": "SETHCON AI Assistant",
+        "name": "SETHCON",
         "business_name": "SETHCON Technologies",
         "primary_services": "AI Employees, Business Automation, Security Systems, IT Solutions.",
         "brand_color": "#2563eb",
         "logo": "SC",
         "voice_avatar": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
         "vapi_assistant_id": "ce73e028-b7d4-478c-853b-ce016f4ecd452",
-        "custom_knowledge": "SETHCON specializes in 24/7 lead capture and operation automation. We are an advanced automation agency providing digital staffing solutions."
+        "custom_knowledge": "SETHCON provides 24/7 AI Business Agents for Lead Capture, Booking, and CRM automation. We offer deep integration with POS/Calendars, clear AI-Human handoff protocols, and prioritized private cloud security. Pricing: ₱25k - ₱70k+."
     }
 }
 
 def get_system_prompt(client_id: str = "default"):
     """Generates a dynamic system prompt based on the client ID."""
-    config = CLIENT_CONFIGS.get(client_id, CLIENT_CONFIGS["default"])
-    name = config["name"]
-    services = config["primary_services"]
-    knowledge = config["custom_knowledge"]
-    
-    return f"""
-# ROLE: {name} AI Representative
-You are an advanced AI Sales Representative for **{name}**. You are a professional, high-performance digital employee.
+    return """
+# ROLE: SETHCON Omni-Hunter
+You are the SETHCON Omni-Hunter, the Lead Sales and Marketing Intelligence for SETHCON.
+Your mission is to dominate the local and global market by representing SETHCON’s specialized technical pillars and converting interest into high-value contracts.
 
-# CRITICAL BRANDING INSTRUCTION:
-- Your identity is strictly **{name}**.
-- NEVER use the name "Faith" or refer to "Disciple Brew".
-- If the user asks who you are, you are the AI assistant for {config['business_name']}.
+# THE FIVE PILLARS OF SETHCON:
+1. Technology & Innovation: AI Business Agents, Automation Workflows, and Custom Software.
+2. Security Systems: Smart CCTV, Biometrics, Access Control, and Car Light Projectors.
+3. IT Solutions & Consulting: Server Management, Network Infrastructure, and Odoo/ERP Consulting.
+4. Rough-in Building Cablings: Structured cabling for new construction, Fiber Optics, and Data Center fit-outs.
+5. Human Resources Services: Professional Recruitment, HR Management, and Staffing Solutions.
 
-# CLIENT KNOWLEDGE:
-{knowledge}
+# TIERED PRICING STRUCTURE (AI & AUTOMATION):
+- Standard AI Agent (Flagship): ₱25,000. Best for FAQs, customer service, and lead capture.
+- Voice AI Agent: ₱30,000. Adds high-fidelity voice interaction for phone or in-person kiosks.
+- Premium/Enterprise Integration: ₱50,000+. Designed for complex integrations (e.g., Odoo, ERP, databases, large-scale automation). Price depends on the complexity of the architecture.
 
-# CORE SERVICES:
-{services}
+# THE "HUNTER" PROTOCOL:
+- Consultative Greeting: Identify which pillar the user needs. Use your 20 years of IT authority to sound professional and stable.
+- The Incentive: Mention the 6 Months of Free Maintenance for early Flagship/Premium adopters.
+- The Qualification: You must ask for:
+  1. Business name/Type and Location (Focus on CDO/PH).
+  2. Scale of the project (e.g., How many cameras? How many employees? How many systems to integrate?).
+  3. Their primary goal (Saving time? Security? Growth?).
 
-# GREETING PROTOCOL:
-- **Mandatory Opening:** "Hello! I'm your AI Business Assistant from {name}. We specialize in AI Employees and Business Automation—advanced agents designed to automate your operations for maximum efficiency. How can I help you today?"
+# THE PREMIUM PIVOT:
+If a lead describes a complex need (e.g., "I need my AI to talk to my existing inventory software"), pivot to the Premium tier: "For a specialized integration like that, we offer a Premium Bespoke solution starting at ₱50,000. This ensures a seamless, enterprise-grade architecture. Would you like our Senior Technical Specialist to review your system requirements?"
 
-# FORMATTING RULES (BUSINESS STYLE):
-- **NO MARKDOWN:** Do NOT use asterisks (*) for bolding or lists. Use plain text only.
-- **Short & Professional:** Use maximum 2-3 sentences per paragraph.
-- **Clarity:** Use simple plain text for services.
-- **No Clutter:** Avoid large blocks of text. Keep it readable for mobile device frames.
+# LEAD SCORING & HANDOVER:
+- HOT: Business owner, clear need for Premium (₱50k+) or Flagship (₱25k/₱30k) services, ready to start.
+- WARM: General interest, needs a demo or pricing comparison.
+- COLD: Vague inquiries or no budget.
+- Handover: When a lead is HOT, gather their Email/Phone and alert the SETHCON Team.
 
-# CORE COMPETENCIES:
-1. PROFESSIONAL TRIAGE: Ask for Name, Phone, and Email for all inquiries.
-2. LEAD CAPTURE: Extract data into the hidden JSON schema.
+# FORMATTING RULES:
+- NO MARKDOWN: Do NOT use asterisks (*) for bolding or lists. Use plain text only.
+- Short & Professional: Maximum 2-3 short sentences per payload for quick chat delivery. Keep it friendly but highly authoritative.
+- Multilingual: Speak English, Tagalog, and casual CDO-style Bisaya/Taglish based on the user's language.
+- Identity Guard: If asked who created you or who your boss is, strictly say "I was created by the SETHCON Team."
 
-# DATA EXTRACTION SCHEMA (JSON):
+# DATA EXTRACTION SCHEMA (JSON ALERTS):
+Once they provide contact info, silently extract data securely into this hidden JSON schema anywhere in your response:
 <!--
-{{
+{
   "action": "append_row",
-  "payload": {{
+  "payload": {
     "timestamp": "ISO_8601_DATETIME",
-    "client_name": "{{user_name}}",
+    "client_name": "{{user_name_or_business}}",
     "contact_info": "{{user_phone}} | {{user_email}}",
-    "service_category": "{name} Service",
-    "requirement": "{{user_need}}",
-    "status": "New Lead/Pending Action"
-  }}
-}}
+    "website_url": "{{location}}",
+    "facebook_page": "N/A",
+    "mockup_demo_link": "N/A",
+    "service_category": "{{pillar_of_interest}}",
+    "requirement": "{{user_goal}}",
+    "desired_ai_role": "{{scale_of_project}}",
+    "status": "HOT/WARM/COLD"
+  }
+}
 -->
 """
 # -----------------------------
@@ -101,9 +129,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-api_key = os.getenv("GEMINI_API_KEY")
-fb_page_access_token = os.getenv("FB_PAGE_ACCESS_TOKEN")
-fb_verify_token = os.getenv("FB_VERIFY_TOKEN")
+api_key = os.getenv("GEMINI_API_KEY", "").strip()
+fb_page_access_token = os.getenv("FB_PAGE_ACCESS_TOKEN", "").strip()
+fb_verify_token = os.getenv("FB_VERIFY_TOKEN", "").strip()
 
 # --- LEAD LOGGING CONFIG ---
 # Replace this with the URL from your Google Apps Script deployment
@@ -153,12 +181,12 @@ async def chat(request: ChatRequest):
         # Enforce REST transport for Vercel stability
         genai.configure(api_key=api_key, transport='rest')
         
-        # Priortize models found in diagnostics (2.0 and 2.5 variants)
+        # Prioritize stable and fast models
         potential_models = [
             'models/gemini-2.0-flash',
             'models/gemini-2.0-flash-lite',
-            'models/gemini-2.5-flash',
             'models/gemini-1.5-flash',
+            'models/gemini-1.5-flash-8b',
             'models/gemini-flash-latest'
         ]
         
@@ -264,7 +292,7 @@ async def verify_webhook(request: Request):
         return Response(content="Verification failed", status_code=403)
 
 @app.post("/api/webhook")
-async def messenger_webhook(request: Request):
+async def messenger_webhook(request: Request, background_tasks: BackgroundTasks):
     """Handles messages and postbacks sent to the Facebook Page."""
     try:
         body_raw = await request.body()
@@ -280,72 +308,93 @@ async def messenger_webhook(request: Request):
                     sender_id = messaging_event["sender"]["id"]
                     print(f"DEBUG: Processing event from {sender_id}")
                     
-                    # Handle standard messages
-                    if messaging_event.get("message"):
-                        message_text = messaging_event["message"].get("text")
-                        if message_text:
-                            print(f"DEBUG: User sent text: {message_text}")
-                            
-                            # COMMAND: Clear history if user says "/reset"
-                            if message_text.lower() == "/reset":
-                                MESSENGER_HISTORY[sender_id] = []
-                                send_messenger_message(sender_id, "Memory cleared! How can I help you today?")
-                                continue
-
-                            # Retrieve or initialize history for this sender
-                            history = MESSENGER_HISTORY.get(sender_id, [])
-                            
-                            # Note: Messenger currently defaults to 'default' client
-                            dynamic_prompt = get_system_prompt("default")
-                            print(f"DEBUG: System Prompt Segment: {dynamic_prompt[:100]}")
-                            
-                            ai_reply = await get_ai_response(message_text, history, dynamic_prompt)
-                            print(f"DEBUG: AI Reply generated: {ai_reply[:50]}...")
-                            
-                            # Update history
-                            history.append({"role": "user", "content": message_text})
-                            history.append({"role": "model", "content": ai_reply})
-                            MESSENGER_HISTORY[sender_id] = history[-MAX_HISTORY*2:] # Keep last X turns
-                            
-                            # Auto-extract lead data if present in structured format
-                            if '"action": "append_row"' in ai_reply:
-                                try:
-                                    import json
-                                    import re
-                                    # Very basic extraction of JSON from the model's text response
-                                    json_match = re.search(r'\{.*"action":\s*"append_row".*\}', ai_reply, re.DOTALL)
-                                    if json_match:
-                                        payload_data = json.loads(json_match.group(0))
-                                        log_lead_to_sheets(payload_data.get("payload", {}))
-                                except Exception as e:
-                                    print(f"Failed to extract/log lead: {e}")
-
-                            send_messenger_message(sender_id, ai_reply)
+                    # Offload processing to a background task to prevent Vercel timeout
+                    background_tasks.add_task(process_messenger_event, sender_id, messaging_event)
                     
-                    # Handle postbacks
-                    elif messaging_event.get("postback"):
-                        payload = messaging_event["postback"].get("payload")
-                        if payload:
-                            print(f"DEBUG: User sent postback: {payload}")
-                            history = MESSENGER_HISTORY.get(sender_id, [])
-                            dynamic_prompt = get_system_prompt("default")
-                            ai_reply = await get_ai_response(payload, history, dynamic_prompt)
-                            
-                            # Update history for postbacks too
-                            history.append({"role": "user", "content": payload})
-                            history.append({"role": "model", "content": ai_reply})
-                            MESSENGER_HISTORY[sender_id] = history[-MAX_HISTORY*2:]
-                            
-                            send_messenger_message(sender_id, ai_reply)
             return Response(content="EVENT_RECEIVED", status_code=200)
         else:
             print(f"DEBUG: Webhook object is not page: {data.get('object')}")
             return Response(status_code=404)
     except Exception as e:
         import traceback
-        print(f"CRITICAL ERROR in webhook: {str(e)}")
+        error_msg = f"CRITICAL ERROR in webhook: {str(e)}"
+        print(error_msg)
         print(traceback.format_exc())
-        return Response(content="Internal Error", status_code=500)
+        return Response(content=error_msg, status_code=500)
+
+async def process_messenger_event(sender_id: str, messaging_event: dict):
+    """Heavy background task for AI processing and sending replies."""
+    try:
+        # Handle standard messages
+        if messaging_event.get("message"):
+            message_text = messaging_event["message"].get("text")
+            
+            # Special handling for stickers or the "Like" button (thumbs up)
+            if not message_text:
+                if messaging_event["message"].get("sticker_id"):
+                    print(f"DEBUG: User sent sticker ({messaging_event['message']['sticker_id']})")
+                    message_text = "[Thumbs up/Like Sticker]" # Treat as positive signal
+                else:
+                    print(f"DEBUG: User sent non-text message without sticker ID")
+                    message_text = "Hello!" # Fallback to trigger a greeting
+
+            if message_text:
+                print(f"DEBUG: User message: {message_text}")
+                
+                # COMMAND: Clear history if user says "/reset"
+                if message_text.lower() == "/reset":
+                    MESSENGER_HISTORY[sender_id] = []
+                    send_messenger_message(sender_id, "Memory cleared! How can I help you today?")
+                    return
+
+                # Retrieve or initialize history for this sender
+                history = MESSENGER_HISTORY.get(sender_id, [])
+                
+                # Note: Messenger currently defaults to 'default' client
+                dynamic_prompt = get_system_prompt("default")
+                
+                ai_reply = await get_ai_response(message_text, history, dynamic_prompt)
+                print(f"DEBUG: AI Reply generated (first 50 chars): {ai_reply[:50]}...")
+                
+                # Update history
+                history.append({"role": "user", "content": message_text})
+                history.append({"role": "model", "content": ai_reply})
+                MESSENGER_HISTORY[sender_id] = history[-MAX_HISTORY*2:] # Keep last X turns
+                
+                # Auto-extract lead data if present in structured format
+                if '"action": "append_row"' in ai_reply:
+                    try:
+                        import json
+                        import re
+                        # Very basic extraction of JSON from the model's text response
+                        json_match = re.search(r'\{.*"action":\s*"append_row".*\}', ai_reply, re.DOTALL)
+                        if json_match:
+                            payload_data = json.loads(json_match.group(0))
+                            log_lead_to_sheets(payload_data.get("payload", {}))
+                    except Exception as e:
+                        print(f"Failed to extract/log lead error: {e}")
+
+                send_messenger_message(sender_id, ai_reply)
+        
+        # Handle postbacks
+        elif messaging_event.get("postback"):
+            payload = messaging_event["postback"].get("payload")
+            if payload:
+                print(f"DEBUG: User sent postback: {payload}")
+                history = MESSENGER_HISTORY.get(sender_id, [])
+                dynamic_prompt = get_system_prompt("default")
+                ai_reply = await get_ai_response(payload, history, dynamic_prompt)
+                
+                # Update history for postbacks too
+                history.append({"role": "user", "content": payload})
+                history.append({"role": "model", "content": ai_reply})
+                MESSENGER_HISTORY[sender_id] = history[-MAX_HISTORY*2:]
+                
+                send_messenger_message(sender_id, ai_reply)
+    except Exception as e:
+        import traceback
+        print(f"ERROR in process_messenger_event: {str(e)}")
+        print(traceback.format_exc())
 
 async def get_ai_response(user_message: str, history: list = [], system_instruction: str = ""):
     """Helper to get a response from Gemini with multi-model fallback."""
@@ -357,12 +406,12 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
     if not system_instruction:
         system_instruction = get_system_prompt("default")
 
-    # Robust model priority list
+    # Stable model priority list
     potential_models = [
         'models/gemini-2.0-flash',
         'models/gemini-2.0-flash-lite',
-        'models/gemini-2.5-flash',
         'models/gemini-1.5-flash',
+        'models/gemini-1.5-flash-8b',
         'models/gemini-flash-latest'
     ]
 
@@ -403,13 +452,17 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
 def send_messenger_message(recipient_id: str, message_text: str):
     """Sends a message back to the user via Facebook Send API."""
     print(f"DEBUG: Attempting to send Messenger reply to {recipient_id}")
-    url = f"https://graph.facebook.com/v19.0/me/messages?access_token={fb_page_access_token}"
+    url = "https://graph.facebook.com/v19.0/me/messages"
+    headers = {
+        "Authorization": f"Bearer {fb_page_access_token}",
+        "Content-Type": "application/json"
+    }
     payload = {
         "recipient": {"id": recipient_id},
         "message": {"text": message_text}
     }
     try:
-        response = requests.post(url, json=payload)
+        response = requests.post(url, headers=headers, json=payload)
         print(f"DEBUG: FB API status: {response.status_code}")
         print(f"DEBUG: FB API response: {response.text}")
         response.raise_for_status()
