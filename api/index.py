@@ -347,13 +347,23 @@ async def messenger_webhook(request: Request, background_tasks: BackgroundTasks)
         
         if data.get("object") == "page":
             for entry in data.get("entry", []):
+                # 1. Process standard messaging (Inbox events)
                 for messaging_event in entry.get("messaging", []):
                     sender_id = messaging_event["sender"]["id"]
-                    print(f"DEBUG: Processing event from {sender_id}")
+                    print(f"DEBUG: Processing messaging event from {sender_id}")
                     
                     # Offload processing to a background task to prevent Vercel timeout
                     background_tasks.add_task(process_messenger_event, sender_id, messaging_event)
-                    
+                
+                # 2. Process feed engagement (Comments on posts)
+                for change in entry.get("changes", []):
+                    if change.get("field") == "feed":
+                        value = change.get("value", {})
+                        if value.get("item") == "comment" and value.get("verb") == "add":
+                            print(f"DEBUG: Processing new comment event: {value.get('comment_id')}")
+                            # Offload to background task
+                            background_tasks.add_task(process_facebook_comment, value)
+                            
             return Response(content="EVENT_RECEIVED", status_code=200)
         else:
             print(f"DEBUG: Webhook object is not page: {data.get('object')}")
@@ -488,6 +498,59 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
     except Exception as e:
         import traceback
         print(f"ERROR in process_messenger_event: {str(e)}")
+        print(traceback.format_exc())
+
+async def process_facebook_comment(value: dict):
+    """Heavy background task for AI processing of public Facebook comments."""
+    try:
+        comment_id = value.get("comment_id")
+        post_id = value.get("post_id")
+        sender_id = value.get("from", {}).get("id")
+        sender_name = value.get("from", {}).get("name", "there")
+        message_text = value.get("message", "")
+        
+        # Prevent replying to our own page's comments! (Sethcon Page ID: 111141923698627)
+        if str(sender_id) == "111141923698627":
+            print("DEBUG: Ignored our own comment.")
+            return
+            
+        print(f"DEBUG: Executing Auto-Reply for comment from {sender_name} on {post_id}")
+        
+        # 1. AI Public Reply
+        public_prompt = f"A user named {sender_name} just commented '{message_text}' on our SETHCON Facebook post. Write a VERY short, friendly, and professional public reply (max 1 sentence) acknowledging their comment and telling them you just sent them a private message with more details. Use emojis."
+        public_reply = await get_ai_response(public_prompt)
+        
+        import re
+        public_reply = re.sub(r'<!--.*?-->', '', public_reply, flags=re.DOTALL).strip()
+        
+        # 2. AI Private Message (Inbox)
+        private_prompt = f"A user named {sender_name} just commented '{message_text}' on our SETHCON Facebook post. You are the Omni-Hunter. Slide into their DMs to establish a consultative greeting. Reiterate our 24/7 AI or Security operations, and ask for their specific business needs to start the Hunter Protocol. Max 2-3 short sentences. Be incredibly professional but conversational."
+        private_reply = await get_ai_response(private_prompt)
+        private_reply = re.sub(r'<!--.*?-->', '', private_reply, flags=re.DOTALL).strip()
+
+        # Send Public Reply via Graph API
+        reply_url = f"https://graph.facebook.com/v19.0/{comment_id}/comments"
+        reply_payload = {"message": public_reply}
+        headers = {"Authorization": f"Bearer {fb_page_access_token}", "Content-Type": "application/json"}
+        res_public = requests.post(reply_url, headers=headers, json=reply_payload)
+        print(f"DEBUG: Public Comment Reply Status: {res_public.status_code}")
+        if res_public.status_code != 200:
+             print(f"DEBUG: Public Reply Error: {res_public.text}")
+        
+        # Send Private Lead Trigger via Graph API
+        pm_url = "https://graph.facebook.com/v19.0/me/messages"
+        pm_payload = {
+            "recipient": {"comment_id": comment_id},
+            "message": {"text": private_reply}
+        }
+        res_private = requests.post(pm_url, headers=headers, json=pm_payload)
+        print(f"DEBUG: Private Message Send Status: {res_private.status_code}")
+        if res_private.status_code != 200:
+             print(f"DEBUG: Private Message Error: {res_private.text}")
+        
+    except Exception as e:
+        import traceback
+        print(f"ERROR in process_facebook_comment: {str(e)}")
         print(traceback.format_exc())
 
 def publish_to_facebook_page(post_text: str):
