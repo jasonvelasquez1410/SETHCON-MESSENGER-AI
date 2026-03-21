@@ -14,6 +14,10 @@ const App = () => {
     const [isThinking, setIsThinking] = useState(false);
     const [vapiError, setVapiError] = useState(null);
 
+    // Admin State
+    const [draftContent, setDraftContent] = useState(null);
+    const [isPublishing, setIsPublishing] = useState(false);
+
     // Builder State
     const [builderData, setBuilderData] = useState({
         id: 'new_client',
@@ -30,13 +34,29 @@ const App = () => {
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const mode = params.get('mode');
-        if (mode === 'builder') {
+        const admin = params.get('admin');
+        if (admin === 'secrethub') {
+            setView('admin');
+        } else if (mode === 'builder') {
             setView('builder');
+            // Prepopulate from URL if present
+            const bn = params.get('business_name');
+            const ws = params.get('website');
+            const fb = params.get('fb');
+            if (bn || ws || fb) {
+                setBuilderData(prev => ({
+                    ...prev,
+                    business_name: bn || prev.business_name,
+                    id: bn ? bn.toLowerCase().replace(/\s+/g, '_') : prev.id,
+                    knowledge: `Website: ${ws || 'N/A'}\nFacebook: ${fb || 'N/A'}`
+                }));
+            }
             return;
         }
 
         const fetchConfig = async () => {
-            const clientId = params.get('client') || 'default';
+            const admin = new URLSearchParams(window.location.search).get('admin');
+            const clientId = admin === 'secrethub' ? 'admin' : (params.get('client') || 'default');
             try {
                 const res = await fetch(`/api/config?client=${clientId}`);
                 const theme = await res.json();
@@ -69,6 +89,33 @@ const App = () => {
             scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
         }
     }, [messages, isLoading]);
+
+    useEffect(() => {
+        if (view !== 'admin') return;
+        const fetchDraft = async () => {
+            try {
+                const res = await fetch('/api/draft');
+                const data = await res.json();
+                setDraftContent(data.draft);
+            } catch (e) { }
+        };
+        fetchDraft();
+        const interval = setInterval(fetchDraft, 3000);
+        return () => clearInterval(interval);
+    }, [view]);
+
+    const handlePublish = async () => {
+        setIsPublishing(true);
+        try {
+            const res = await fetch('/api/draft/approve', { method: 'POST' });
+            const data = await res.json();
+            alert(data.message);
+            if (data.status === 'success') setDraftContent(null);
+        } catch (e) {
+            alert("Error publishing. Check console.");
+        }
+        setIsPublishing(false);
+    };
 
     const toggleCall = async () => {
         if (isCalling || vapiStatus === 'active') { vapi.stop(); return; }
@@ -110,6 +157,56 @@ const App = () => {
             setIsLoading(false);
         }
     };
+
+    if (view === 'admin') {
+        return (
+            <div style={{ backgroundColor: '#f0fdf4', minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: 'Inter, sans-serif' }}>
+                <header style={{ backgroundColor: '#065f46', color: 'white', padding: '15px 30px', fontWeight: 'bold', fontSize: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <div>🛡️ SETHCON Admin Hub</div>
+                    <div style={{ fontSize: '14px', fontWeight: 'normal' }}>Live Control Panel</div>
+                </header>
+                
+                <div style={{ display: 'flex', flex: 1, padding: '20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+                    {/* Left: Draft Preview */}
+                    <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column' }}>
+                        <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '20px', color: '#064e3b' }}>📝 Today's FB Post Draft</h2>
+                        <div style={{ flex: 1, backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '20px', marginBottom: '20px', whiteSpace: 'pre-wrap', fontSize: '15px', color: '#1e293b' }}>
+                            {draftContent || <span style={{color: '#94a3b8', fontStyle: 'italic'}}>No draft currently pending. Ask Omni to draft one in the chat!</span>}
+                        </div>
+                        <button 
+                            onClick={handlePublish}
+                            disabled={!draftContent || isPublishing}
+                            style={{ padding: '15px', backgroundColor: draftContent && !isPublishing ? '#10b981' : '#cbd5e1', color: 'white', border: 'none', borderRadius: '8px', fontSize: '18px', fontWeight: 'bold', cursor: draftContent && !isPublishing ? 'pointer' : 'not-allowed', transition: 'background-color 0.2s' }}
+                        >
+                            {isPublishing ? 'Publishing...' : '🚀 Approve & Publish to Facebook Wall'}
+                        </button>
+                    </div>
+
+                    {/* Right: Chat UI */}
+                    <div style={{ width: '400px', flexShrink: 0, backgroundColor: 'white', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                        <div style={{ backgroundColor: '#0f172a', color: 'white', padding: '15px', fontWeight: 'bold', textAlign: 'center', fontSize: '16px' }}>
+                            🤖 Omni Command Chat
+                        </div>
+                        <div ref={scrollContainerRef} className="scrollbar-hidden" style={{ flex: 1, padding: '15px', overflowY: 'auto', backgroundColor: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                            {messages.map((m, i) => (
+                                <div key={i} style={{ display: 'flex', justifyContent: m.role === 'user' ? 'flex-end' : 'flex-start' }}>
+                                    <div style={{ maxWidth: '85%', padding: '10px 14px', borderRadius: '12px', fontSize: '13px', lineHeight: '1.4', backgroundColor: m.role === 'user' ? '#0f172a' : 'white', color: m.role === 'user' ? 'white' : '#1e293b', border: m.role === 'user' ? 'none' : '1px solid #e2e8f0', whiteSpace: 'pre-wrap' }}>
+                                        {m.content}
+                                    </div>
+                                </div>
+                            ))}
+                            {isLoading && <div style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic', marginLeft: '10px' }}>Omni is typing...</div>}
+                            <div ref={messagesEndRef} />
+                        </div>
+                        <form onSubmit={sendMessage} style={{ display: 'flex', padding: '15px', borderTop: '1px solid #e2e8f0', backgroundColor: 'white' }}>
+                            <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type /draft_post or ask for changes..." style={{ flex: 1, padding: '10px 15px', borderRadius: '20px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '13px' }} disabled={isLoading} />
+                            <button type="submit" style={{ marginLeft: '10px', padding: '10px 20px', borderRadius: '20px', backgroundColor: '#0f172a', color: 'white', border: 'none', fontWeight: 'bold', cursor: 'pointer' }} disabled={isLoading}>Send</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        );
+    }
 
     if (view === 'builder') {
         const generatedJson = `    "${builderData.id}": {

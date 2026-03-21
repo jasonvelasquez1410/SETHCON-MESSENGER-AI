@@ -160,8 +160,36 @@ def log_lead_to_sheets(payload: dict):
 async def get_config(client: str = "default"):
     """Returns the full theme and identity data for the frontend."""
     config = CLIENT_CONFIGS.get(client, CLIENT_CONFIGS["default"])
-    # Add the client ID back to the response
+    if client == "admin":
+        config = {
+            "name": "SETHCON Admin",
+            "business_name": "SETHCON Marketing Portal",
+            "primary_services": "Draft Approval & AI Commanding Hub",
+            "brand_color": "#059669", # Green for admin
+            "logo": "SC-ADM",
+            "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
+        }
     return {**config, "id": client}
+
+# --- WEB ADMIN DRAFT APIS ---
+@app.get("/api/draft")
+async def get_draft():
+    """Returns the current marketing draft for the Admin Portal."""
+    return {"draft": globals().get("CURRENT_DRAFT")}
+
+@app.post("/api/draft/approve")
+async def approve_draft():
+    """Approves and publishes the current draft from the Admin Portal."""
+    draft = globals().get("CURRENT_DRAFT")
+    if not draft:
+        raise HTTPException(status_code=400, detail="No draft currently available.")
+    
+    success = publish_to_facebook_page(draft)
+    if success:
+        globals()["CURRENT_DRAFT"] = None
+        return {"status": "success", "message": "Draft published successfully to Facebook!"}
+    else:
+        raise HTTPException(status_code=500, detail="Failed to publish to Facebook.")
 
 class ChatRequest(BaseModel):
     message: str
@@ -194,7 +222,10 @@ async def chat(request: ChatRequest):
         response = None
         used_model = None
 
-        dynamic_prompt = get_system_prompt(request.client_id)
+        if request.client_id == "admin":
+            dynamic_prompt = "You are the SETHCON Omni AI. You are talking directly to your creators: Jason, Sir Ram, and Mam Kristine in the Admin Portal. They will ask you to write or rewrite Facebook marketing posts. When generating or rewriting a post, YOU MUST wrap the post content in exactly <draft> and </draft> tags. Example: <draft>Here is the post!</draft>. Be helpful, concise, and ready to revise."
+        else:
+            dynamic_prompt = get_system_prompt(request.client_id)
         
         for model_name in potential_models:
             try:
@@ -253,6 +284,18 @@ async def chat(request: ChatRequest):
         if not reply or reply.strip() == "":
             reply = "I'm here, but I couldn't generate a clear answer. Could you rephrase your question?"
 
+        # Strip internal JSON blocks before sending to user
+        import re
+        clean_reply = re.sub(r'<!--.*?-->', '', reply, flags=re.DOTALL).strip()
+
+        # Admin Auto-Sync Drafts
+        if request.client_id == "admin" and "<draft>" in clean_reply.lower():
+            draft_match = re.search(r'<draft>(.*?)</draft>', reply, re.DOTALL | re.IGNORECASE)
+            if draft_match:
+                globals()["CURRENT_DRAFT"] = draft_match.group(1).strip()
+                # Remove <draft> tags from UI presentation, but let the user know it was saved
+                clean_reply = re.sub(r'<draft>.*?</draft>', '\n\n*(Draft updated in the preview box above)*', clean_reply, flags=re.DOTALL | re.IGNORECASE).strip()
+
         # Auto-extract lead data if present in structured format
         if '"action": "append_row"' in reply:
             try:
@@ -265,10 +308,6 @@ async def chat(request: ChatRequest):
                     log_lead_to_sheets(payload_data.get("payload", {}))
             except Exception as e:
                 print(f"Failed to extract/log lead from Web UI: {e}")
-
-        # Strip internal JSON blocks before sending to user
-        import re
-        clean_reply = re.sub(r'<!--.*?-->', '', reply, flags=re.DOTALL).strip()
         
         print(f"Reply success. Length: {len(clean_reply)}")
         return {"reply": clean_reply}
