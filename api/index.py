@@ -266,8 +266,12 @@ async def chat(request: ChatRequest):
             except Exception as e:
                 print(f"Failed to extract/log lead from Web UI: {e}")
 
-        print(f"Reply success. Length: {len(reply)}")
-        return {"reply": reply}
+        # Strip internal JSON blocks before sending to user
+        import re
+        clean_reply = re.sub(r'<!--.*?-->', '', reply, flags=re.DOTALL).strip()
+        
+        print(f"Reply success. Length: {len(clean_reply)}")
+        return {"reply": clean_reply}
 
     except Exception as e:
         import traceback
@@ -420,8 +424,10 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
                             log_lead_to_sheets(payload_data.get("payload", {}))
                     except Exception as e:
                         print(f"Failed to extract/log lead error: {e}")
-
-                send_messenger_message(sender_id, ai_reply)
+                # Strip internal JSON blocks before sending to user
+                import re
+                clean_reply = re.sub(r'<!--.*?-->', '', ai_reply, flags=re.DOTALL).strip()
+                send_messenger_message(sender_id, clean_reply)
         
         # Handle postbacks
         elif messaging_event.get("postback"):
@@ -437,7 +443,9 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
                 history.append({"role": "model", "content": ai_reply})
                 MESSENGER_HISTORY[sender_id] = history[-MAX_HISTORY*2:]
                 
-                send_messenger_message(sender_id, ai_reply)
+                import re
+                clean_reply = re.sub(r'<!--.*?-->', '', ai_reply, flags=re.DOTALL).strip()
+                send_messenger_message(sender_id, clean_reply)
     except Exception as e:
         import traceback
         print(f"ERROR in process_messenger_event: {str(e)}")
