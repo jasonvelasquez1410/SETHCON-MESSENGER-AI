@@ -209,7 +209,10 @@ const App = () => {
                 <div style={{ padding: '0 20px 20px 20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
                     <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column' }}>
                         <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '10px', color: '#064e3b' }}>📊 Live Leads CRM Database</h2>
-                        <p style={{ color: '#475569', fontSize: '14px', marginBottom: '20px' }}>Watch your AI capture leads in real-time below.</p>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <p style={{ color: '#475569', fontSize: '14px', margin: 0 }}>Watch your AI capture leads in real-time below.</p>
+                            <a href="https://docs.google.com/spreadsheets/d/11cMPHQJzNcgEWeC7FY3doIGzIftaFdXp_hIgQ0pztg8/edit" target="_blank" rel="noreferrer" style={{ backgroundColor: '#f1f5f9', color: '#334155', padding: '8px 16px', borderRadius: '8px', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold', border: '1px solid #cbd5e1' }}>✏️ Open Editor</a>
+                        </div>
                         <iframe 
                             src="https://docs.google.com/spreadsheets/d/11cMPHQJzNcgEWeC7FY3doIGzIftaFdXp_hIgQ0pztg8/htmlembed?widget=true&headers=false"
                             width="100%"
