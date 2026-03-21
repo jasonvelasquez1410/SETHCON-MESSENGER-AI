@@ -166,7 +166,7 @@ const App = () => {
                     <div style={{ fontSize: '14px', fontWeight: 'normal' }}>Live Control Panel</div>
                 </header>
                 
-                <div style={{ display: 'flex', flex: 1, padding: '20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+                <div style={{ display: 'flex', flex: 1, padding: '20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
                     {/* Left: Draft Preview */}
                     <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column' }}>
                         <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '20px', color: '#064e3b' }}>📝 Today's FB Post Draft</h2>
@@ -183,7 +183,7 @@ const App = () => {
                     </div>
 
                     {/* Right: Chat UI */}
-                    <div style={{ width: '400px', flexShrink: 0, backgroundColor: 'white', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                    <div style={{ width: '100%', maxWidth: '400px', flexGrow: 1, minHeight: '500px', flexShrink: 0, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                         <div style={{ backgroundColor: '#0f172a', color: 'white', padding: '15px', fontWeight: 'bold', textAlign: 'center', fontSize: '16px' }}>
                             🤖 Omni Command Chat
                         </div>
