@@ -16,6 +16,8 @@ const App = () => {
 
     // Admin State
     const [draftContent, setDraftContent] = useState(null);
+    const [imageKeyword, setImageKeyword] = useState('technology');
+    const [imagePrompt, setImagePrompt] = useState('');
     const [liveEvents, setLiveEvents] = useState([]); // NEW: Engagement feed
     const [isPublishing, setIsPublishing] = useState(false);
 
@@ -110,9 +112,22 @@ const App = () => {
 
         fetchDraft();
         fetchEvents();
+        const fetchKeywords = async () => {
+            try {
+                const res = await fetch('/api/draft/image_keyword');
+                const data = await res.json();
+                setImageKeyword(data.keyword);
+                const resP = await fetch('/api/draft/image_prompt');
+                const dataP = await resP.json();
+                setImagePrompt(dataP.prompt);
+            } catch (e) { }
+        };
+        fetchKeywords();
+
         const interval = setInterval(() => {
             fetchDraft();
             fetchEvents();
+            fetchKeywords();
         }, 3000);
         return () => clearInterval(interval);
     }, [view]);
@@ -182,14 +197,51 @@ const App = () => {
                 <div style={{ display: 'flex', flex: 1, padding: '20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
                     {/* Left: Draft Preview */}
                     <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column' }}>
-                        <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '20px', color: '#064e3b' }}>📝 Today's FB Post Draft</h2>
-                        <div style={{ flex: 1, backgroundColor: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: '8px', padding: '20px', marginBottom: '20px', whiteSpace: 'pre-wrap', fontSize: '15px', color: '#1e293b' }}>
-                            {draftContent || <span style={{color: '#94a3b8', fontStyle: 'italic'}}>No draft currently pending. Ask Omni to draft one in the chat!</span>}
+                        <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '20px', color: '#064e3b', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <span>📝 Final Post Preview</span>
+                            <span style={{ fontSize: '12px', backgroundColor: '#dcfce7', color: '#166534', padding: '4px 8px', borderRadius: '99px', fontWeight: 'normal' }}>Ready to Publish</span>
+                        </h2>
+                        
+                        {/* THE VISUAL PREVIEW BOX */}
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px' }}>
+                            <div style={{ height: '250px', backgroundColor: '#e2e8f0', position: 'relative', overflow: 'hidden' }}>
+                                <img 
+                                    src={`https://loremflickr.com/800/600/${imageKeyword || 'technology'}`} 
+                                    alt="Post Suggestion" 
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'opacity 0.5s' }}
+                                    key={imageKeyword}
+                                />
+                                <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
+                                    📷 Suggested Visual: {imageKeyword}
+                                </div>
+                            </div>
+                            <div style={{ padding: '20px', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: '1.6', color: '#1e293b' }}>
+                                {draftContent || <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Waiting for Omni to generate a draft... ask in the chat!</span>}
+                            </div>
                         </div>
+
+                        {/* DALL-E PROMPT SECTION */}
+                        {imagePrompt && (
+                            <div style={{ backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '8px', padding: '15px', marginBottom: '20px' }}>
+                                <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#6d28d9', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                    ✨ DALL-E 3 PROMPT SUGGESTION
+                                </div>
+                                <div style={{ fontSize: '11px', color: '#4c1d95', fontStyle: 'italic', marginBottom: '10px' }}>
+                                    {imagePrompt}
+                                </div>
+                                <button 
+                                    onClick={() => { navigator.clipboard.writeText(imagePrompt); alert("DALL-E Prompt Copied!"); }}
+                                    style={{ padding: '6px 12px', fontSize: '11px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                                >
+                                    📋 Copy DALL-E Prompt
+                                </button>
+                            </div>
+                        )}
+
                         <button 
                             onClick={handlePublish}
                             disabled={!draftContent || isPublishing}
-                            style={{ padding: '15px', backgroundColor: draftContent && !isPublishing ? '#10b981' : '#cbd5e1', color: 'white', border: 'none', borderRadius: '8px', fontSize: '18px', fontWeight: 'bold', cursor: draftContent && !isPublishing ? 'pointer' : 'not-allowed', transition: 'background-color 0.2s' }}
+                            style={{ padding: '15px', backgroundColor: draftContent && !isPublishing ? '#10b981' : '#cbd5e1', color: 'white', border: 'none', borderRadius: '8px', fontSize: '18px', fontWeight: 'bold', cursor: draftContent && !isPublishing ? 'pointer' : 'not-allowed', transition: 'background-color 0.2s', boxShadow: '0 4px 6px rgba(16, 185, 129, 0.2)' }}
                         >
                             {isPublishing ? 'Publishing...' : '🚀 Approve & Publish to Facebook Wall'}
                         </button>

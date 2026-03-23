@@ -10,7 +10,10 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V2"
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V3"  # Added Visual Marketing
+CURRENT_DRAFT = None
+CURRENT_IMAGE_KEYWORD = "technology" 
+CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems, 8k resolution, cinematic lighting"
 # -----------------------------
 # Add new clients here to instantly create their branded demo links!
 CLIENT_CONFIGS = {
@@ -183,8 +186,15 @@ async def get_live_events():
 # --- WEB ADMIN DRAFT APIS ---
 @app.get("/api/draft")
 async def get_draft():
-    """Returns the current marketing draft for the Admin Portal."""
     return {"draft": globals().get("CURRENT_DRAFT")}
+
+@app.get("/api/draft/image_keyword")
+async def get_image_keyword():
+    return {"keyword": globals().get("CURRENT_IMAGE_KEYWORD", "technology")}
+
+@app.get("/api/draft/image_prompt")
+async def get_image_prompt():
+    return {"prompt": globals().get("CURRENT_IMAGE_PROMPT", "")}
 
 @app.post("/api/draft/approve")
 async def approve_draft():
@@ -232,7 +242,7 @@ async def chat(request: ChatRequest):
         used_model = None
 
         if request.client_id == "admin":
-            dynamic_prompt = "You are the SETHCON Omni AI. You are talking directly to your creators: Jason, Sir Ram, and Mam Kristine in the Admin Portal. They will ask you to write or rewrite Facebook marketing posts. When generating or rewriting a post, YOU MUST wrap the post content in exactly <draft> and </draft> tags. Example: <draft>Here is the post!</draft>. Be helpful, concise, and ready to revise."
+            dynamic_prompt = "You are the SETHCON Omni AI. You are talking directly to your creators: Jason, Sir Ram, and Mam Kristine in the Admin Portal. They will ask you to write or rewrite Facebook marketing posts. When generating or rewriting a post, YOU MUST follow this format:\n1. Wrap the post text in <draft> and </draft> tags.\n2. Wrap a short 2-3 word image search keyword in <image_keyword> and </image_keyword> tags (e.g. <image_keyword>solar home</image_keyword>).\n3. Wrap a detailed DALL-E image prompt in <image_prompt> and </image_prompt> tags.\n\nBe helpful, concise, and ready to revise."
         else:
             dynamic_prompt = get_system_prompt(request.client_id)
         
@@ -298,12 +308,26 @@ async def chat(request: ChatRequest):
         clean_reply = re.sub(r'<!--.*?-->', '', reply, flags=re.DOTALL).strip()
 
         # Admin Auto-Sync Drafts
-        if request.client_id == "admin" and "<draft>" in clean_reply.lower():
-            draft_match = re.search(r'<draft>(.*?)</draft>', reply, re.DOTALL | re.IGNORECASE)
-            if draft_match:
-                globals()["CURRENT_DRAFT"] = draft_match.group(1).strip()
-                # Remove <draft> tags from UI presentation, but let the user know it was saved
-                clean_reply = re.sub(r'<draft>.*?</draft>', '\n\n*(Draft updated in the preview box above)*', clean_reply, flags=re.DOTALL | re.IGNORECASE).strip()
+        if request.client_id == "admin":
+            if "<draft>" in clean_reply.lower():
+                draft_match = re.search(r'<draft>(.*?)</draft>', reply, re.DOTALL | re.IGNORECASE)
+                if draft_match:
+                    globals()["CURRENT_DRAFT"] = draft_match.group(1).strip()
+            
+            if "<image_keyword>" in clean_reply.lower():
+                keyword_match = re.search(r'<image_keyword>(.*?)</image_keyword>', reply, re.DOTALL | re.IGNORECASE)
+                if keyword_match:
+                    globals()["CURRENT_IMAGE_KEYWORD"] = keyword_match.group(1).strip()
+            
+            if "<image_prompt>" in clean_reply.lower():
+                prompt_match = re.search(r'<image_prompt>(.*?)</image_prompt>', reply, re.DOTALL | re.IGNORECASE)
+                if prompt_match:
+                    globals()["CURRENT_IMAGE_PROMPT"] = prompt_match.group(1).strip()
+
+            # Clean up the reply for the chat UI
+            clean_reply = re.sub(r'<draft>.*?</draft>', '\n\n*(Draft updated!)*', clean_reply, flags=re.DOTALL | re.IGNORECASE).strip()
+            clean_reply = re.sub(r'<image_keyword>.*?</image_keyword>', '', clean_reply, flags=re.DOTALL | re.IGNORECASE).strip()
+            clean_reply = re.sub(r'<image_prompt>.*?</image_prompt>', '', clean_reply, flags=re.DOTALL | re.IGNORECASE).strip()
 
         # Auto-extract lead data if present in structured format
         if '"action": "append_row"' in reply:
