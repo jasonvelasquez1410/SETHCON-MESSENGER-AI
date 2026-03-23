@@ -16,6 +16,7 @@ const App = () => {
 
     // Admin State
     const [draftContent, setDraftContent] = useState(null);
+    const [liveEvents, setLiveEvents] = useState([]); // NEW: Engagement feed
     const [isPublishing, setIsPublishing] = useState(false);
 
     // Builder State
@@ -99,8 +100,20 @@ const App = () => {
                 setDraftContent(data.draft);
             } catch (e) { }
         };
+        const fetchEvents = async () => {
+            try {
+                const res = await fetch('/api/events');
+                const data = await res.json();
+                setLiveEvents(data.events);
+            } catch (e) { }
+        };
+
         fetchDraft();
-        const interval = setInterval(fetchDraft, 3000);
+        fetchEvents();
+        const interval = setInterval(() => {
+            fetchDraft();
+            fetchEvents();
+        }, 3000);
         return () => clearInterval(interval);
     }, [view]);
 
@@ -202,6 +215,41 @@ const App = () => {
                             <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type /draft_post or ask for changes..." style={{ flex: 1, padding: '10px 15px', borderRadius: '20px', border: '1px solid #cbd5e1', outline: 'none', fontSize: '13px' }} disabled={isLoading} />
                             <button type="submit" style={{ marginLeft: '10px', padding: '10px 20px', borderRadius: '20px', backgroundColor: '#0f172a', color: 'white', border: 'none', fontWeight: 'bold', cursor: 'pointer' }} disabled={isLoading}>Send</button>
                         </form>
+                    </div>
+                </div>
+
+                {/* Middle: Live Engagement Monitor */}
+                <div style={{ padding: '0 20px 20px 20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+                    <div style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', color: 'white' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <h2 style={{ fontSize: '20px', fontWeight: '800', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                📡 Live Engagement Monitor
+                                <span style={{ display: 'inline-block', width: '8px', height: '8px', backgroundColor: '#ef4444', borderRadius: '50%', animation: 'pulse 1.5s infinite' }}></span>
+                            </h2>
+                            <div style={{ fontSize: '12px', color: '#94a3b8' }}>Real-time Sethcon FB Page Activity</div>
+                        </div>
+
+                        <div style={{ height: '200px', overflowY: 'auto', backgroundColor: '#0f172a', borderRadius: '8px', padding: '15px', display: 'flex', flexDirection: 'column', gap: '10px' }} className="scrollbar-hidden">
+                            {liveEvents.length === 0 ? (
+                                <div style={{ color: '#475569', textAlign: 'center', marginTop: '70px', fontStyle: 'italic' }}>Listening for reactions, comments, and likes...</div>
+                            ) : (
+                                liveEvents.map((evt, idx) => (
+                                    <div key={evt.id || idx} style={{ padding: '10px', backgroundColor: '#1e293b', borderRadius: '6px', borderLeft: `4px solid ${evt.type === 'comment' ? '#10b981' : '#3b82f6'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', animation: idx === 0 ? 'slideIn 0.3s ease-out' : 'none' }}>
+                                        <div>
+                                            <span style={{ fontWeight: 'bold', color: '#f8fafc' }}>{evt.sender}</span>
+                                            <span style={{ color: '#94a3b8', margin: '0 8px' }}>•</span>
+                                            <span style={{ color: evt.type === 'comment' ? '#34d399' : '#60a5fa', textTransform: 'capitalize', fontSize: '11px', fontWeight: 'bold' }}>
+                                                {evt.reaction_type ? `Reacted ${evt.reaction_type}` : `${evt.type} added`}
+                                            </span>
+                                            {evt.message && <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '4px' }}>"{evt.message}"</div>}
+                                        </div>
+                                        <div style={{ fontSize: '10px', color: '#475569' }}>
+                                            {new Date(evt.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                        </div>
+                                    </div>
+                                ))
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -378,6 +426,15 @@ const App = () => {
                     border-radius: 36px;
                     box-shadow: 0 15px 40px rgba(0, 0, 0, 0.25);
                     border: 8px solid #333;
+                }
+                @keyframes pulse {
+                    0% { transform: scale(0.95); opacity: 0.5; }
+                    50% { transform: scale(1.05); opacity: 1; }
+                    100% { transform: scale(0.95); opacity: 0.5; }
+                }
+                @keyframes slideIn {
+                    from { transform: translateX(-20px); opacity: 0; }
+                    to { transform: translateX(0); opacity: 1; }
                 }
             `}</style>
         </div>
