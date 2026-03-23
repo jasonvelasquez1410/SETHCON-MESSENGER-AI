@@ -5,11 +5,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import google.generativeai as genai
 from dotenv import load_dotenv
+import time
 
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V1"
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V2"
 # -----------------------------
 # Add new clients here to instantly create their branded demo links!
 CLIENT_CONFIGS = {
@@ -138,9 +139,11 @@ fb_verify_token = os.getenv("FB_VERIFY_TOKEN", "").strip()
 LEAD_SHEET_URL = os.getenv("LEAD_SHEET_URL", "https://script.google.com/macros/s/AKfycbzL4O5t-GRFGm9qUSNkEeMkOB51-Zfdys583PyCiZ4euoZLT0x2bkHBIcbATdATBbRR/exec")
 
 # --- MESSENGER HISTORY ---
-# In-memory history cache (Resets when Vercel spins down)
+# In-memory caches (Reset when Vercel spins down)
 MESSENGER_HISTORY = {} 
+LIVE_EVENTS = [] # NEW: For the Admin Engagement Monitor
 MAX_HISTORY = 10
+MAX_LIVE_EVENTS = 50
 
 def log_lead_to_sheets(payload: dict):
     """Sends lead data to the Google Apps Script Webhook."""
@@ -170,6 +173,12 @@ async def get_config(client: str = "default"):
             "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
         }
     return {**config, "id": client}
+
+# --- LIVE EVENTS ENDPOINT ---
+@app.get("/api/events")
+async def get_live_events():
+    """Returns the latest captured Facebook engagements."""
+    return {"events": globals().get("LIVE_EVENTS", [])}
 
 # --- WEB ADMIN DRAFT APIS ---
 @app.get("/api/draft")
@@ -211,11 +220,11 @@ async def chat(request: ChatRequest):
         
         # Prioritize stable and fast models
         potential_models = [
+            'models/gemini-flash-latest',
             'models/gemini-2.0-flash',
             'models/gemini-2.0-flash-lite',
             'models/gemini-1.5-flash',
-            'models/gemini-1.5-flash-8b',
-            'models/gemini-flash-latest'
+            'models/gemini-1.5-flash-8b'
         ]
         
         last_error = None
@@ -335,7 +344,7 @@ async def verify_webhook(request: Request):
         return Response(content="Verification failed", status_code=403)
 
 @app.post("/api/webhook")
-async def messenger_webhook(request: Request, background_tasks: BackgroundTasks):
+async def messenger_webhook(request: Request):
     """Handles messages and postbacks sent to the Facebook Page."""
     try:
         body_raw = await request.body()
@@ -344,25 +353,56 @@ async def messenger_webhook(request: Request, background_tasks: BackgroundTasks)
         
         import json
         data = json.loads(decoded_body)
+        print(f"DEBUG: Webhook Object Type: {data.get('object')}")
         
         if data.get("object") == "page":
-            for entry in data.get("entry", []):
+            entries = data.get("entry", [])
+            print(f"DEBUG: Processing {len(entries)} entries...")
+            for entry in entries:
                 # 1. Process standard messaging (Inbox events)
-                for messaging_event in entry.get("messaging", []):
-                    sender_id = messaging_event["sender"]["id"]
-                    print(f"DEBUG: Processing messaging event from {sender_id}")
-                    
-                    # Offload processing to a background task to prevent Vercel timeout
-                    background_tasks.add_task(process_messenger_event, sender_id, messaging_event)
+                messaging = entry.get("messaging", [])
+                if messaging:
+                    print(f"DEBUG: Found {len(messaging)} messaging events.")
+                    for messaging_event in messaging:
+                        sender_id = messaging_event["sender"]["id"]
+                        # Await processing synchronously to prevent Vercel from killing the task
+                        await process_messenger_event(sender_id, messaging_event)
                 
                 # 2. Process feed engagement (Comments on posts)
-                for change in entry.get("changes", []):
-                    if change.get("field") == "feed":
+                changes = entry.get("changes", [])
+                if changes:
+                    print(f"DEBUG: Found {len(changes)} changes in feed/other.")
+                    for change in changes:
+                        field = change.get("field")
                         value = change.get("value", {})
-                        if value.get("item") == "comment" and value.get("verb") == "add":
-                            print(f"DEBUG: Processing new comment event: {value.get('comment_id')}")
-                            # Offload to background task
-                            background_tasks.add_task(process_facebook_comment, value)
+                        
+                        # Capture ALL feed events for the Live Monitor
+                        if field == "feed":
+                            item = value.get("item")
+                            verb = value.get("verb")
+                            sender_name = value.get("from", {}).get("name", "Someone")
+                            
+                            # Add to Live Monitor list
+                            event_data = {
+                                "id": f"{item}_{int(time.time())}",
+                                "type": item,
+                                "verb": verb,
+                                "sender": sender_name,
+                                "message": value.get("message", ""),
+                                "timestamp": int(time.time()),
+                                "reaction_type": value.get("reaction_type") # Only for reactions
+                            }
+                            
+                            if 'LIVE_EVENTS' not in globals(): globals()['LIVE_EVENTS'] = []
+                            globals()['LIVE_EVENTS'].insert(0, event_data)
+                            globals()['LIVE_EVENTS'] = globals()['LIVE_EVENTS'][:MAX_LIVE_EVENTS]
+                            
+                            print(f"DEBUG Feed: Event {item} {verb} by {sender_name} added to Live Monitor.")
+
+                            # Specific logic for Auto-Replies (Comments only)
+                            if item == "comment" and verb == "add":
+                                print(f"DEBUG: Successfully identified a New Comment event!")
+                                await process_facebook_comment(value)
                             
             return Response(content="EVENT_RECEIVED", status_code=200)
         else:
@@ -503,11 +543,13 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
 async def process_facebook_comment(value: dict):
     """Heavy background task for AI processing of public Facebook comments."""
     try:
-        comment_id = value.get("comment_id")
+        comment_id = value.get("comment_id") or value.get("id")
         post_id = value.get("post_id")
         sender_id = value.get("from", {}).get("id")
         sender_name = value.get("from", {}).get("name", "there")
         message_text = value.get("message", "")
+        
+        print(f"DEBUG AI: Processing comment '{message_text}' from {sender_name} (ID: {sender_id})")
         
         # Prevent replying to our own page's comments! (Sethcon Page ID: 111141923698627)
         if str(sender_id) == "111141923698627":
@@ -522,28 +564,34 @@ async def process_facebook_comment(value: dict):
         
         import re
         public_reply = re.sub(r'<!--.*?-->', '', public_reply, flags=re.DOTALL).strip()
+        print(f"DEBUG AI: Public Reply after cleaning: '{public_reply}'")
         
         # 2. AI Private Message (Inbox)
         private_prompt = f"A user named {sender_name} just commented '{message_text}' on our SETHCON Facebook post. You are the Omni-Hunter. Slide into their DMs to establish a consultative greeting. Reiterate our 24/7 AI or Security operations, and ask for their specific business needs to start the Hunter Protocol. Max 2-3 short sentences. Be incredibly professional but conversational."
         private_reply = await get_ai_response(private_prompt)
         private_reply = re.sub(r'<!--.*?-->', '', private_reply, flags=re.DOTALL).strip()
+        print(f"DEBUG AI: Private Reply after cleaning: '{private_reply}'")
 
         # Send Public Reply via Graph API
         reply_url = f"https://graph.facebook.com/v19.0/{comment_id}/comments"
-        reply_payload = {"message": public_reply}
-        headers = {"Authorization": f"Bearer {fb_page_access_token}", "Content-Type": "application/json"}
-        res_public = requests.post(reply_url, headers=headers, json=reply_payload)
+        reply_payload = {
+            "message": public_reply,
+            "access_token": fb_page_access_token
+        }
+        print(f"DEBUG FB: Sending public reply to {reply_url} with form-data payload")
+        res_public = requests.post(reply_url, data=reply_payload)
         print(f"DEBUG: Public Comment Reply Status: {res_public.status_code}")
         if res_public.status_code != 200:
              print(f"DEBUG: Public Reply Error: {res_public.text}")
         
         # Send Private Lead Trigger via Graph API
-        pm_url = "https://graph.facebook.com/v19.0/me/messages"
+        pm_url = f"https://graph.facebook.com/v19.0/me/messages?access_token={fb_page_access_token}"
         pm_payload = {
             "recipient": {"comment_id": comment_id},
             "message": {"text": private_reply}
         }
-        res_private = requests.post(pm_url, headers=headers, json=pm_payload)
+        print(f"DEBUG FB: Sending private message to {pm_url}")
+        res_private = requests.post(pm_url, json=pm_payload)
         print(f"DEBUG: Private Message Send Status: {res_private.status_code}")
         if res_private.status_code != 200:
              print(f"DEBUG: Private Message Error: {res_private.text}")
@@ -582,11 +630,11 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
 
     # Stable model priority list
     potential_models = [
+        'models/gemini-flash-latest',
         'models/gemini-2.0-flash',
         'models/gemini-2.0-flash-lite',
         'models/gemini-1.5-flash',
-        'models/gemini-1.5-flash-8b',
-        'models/gemini-flash-latest'
+        'models/gemini-1.5-flash-8b'
     ]
 
     last_error = None
