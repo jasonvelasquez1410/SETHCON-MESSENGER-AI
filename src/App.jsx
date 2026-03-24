@@ -18,7 +18,10 @@ const App = () => {
     const [draftContent, setDraftContent] = useState(null);
     const [imageKeyword, setImageKeyword] = useState('technology');
     const [imagePrompt, setImagePrompt] = useState('');
-    const [liveEvents, setLiveEvents] = useState([]); // NEW: Engagement feed
+    const [customImageUrl, setCustomImageUrl] = useState('');
+    const [conversations, setConversations] = useState([]);
+    const [replyingTo, setReplyingTo] = useState(null); // ID of thread being replied to
+    const [liveEvents, setLiveEvents] = useState([]); 
     const [isPublishing, setIsPublishing] = useState(false);
 
     // Builder State
@@ -122,27 +125,59 @@ const App = () => {
                 setImagePrompt(dataP.prompt);
             } catch (e) { }
         };
+        const fetchConversations = async () => {
+            try {
+                const res = await fetch('/api/admin/conversations');
+                const data = await res.json();
+                setConversations(data.threads || []);
+            } catch (e) { }
+        };
         fetchKeywords();
+        fetchConversations();
 
         const interval = setInterval(() => {
             fetchDraft();
             fetchEvents();
             fetchKeywords();
-        }, 3000);
+            fetchConversations();
+        }, 5000);
         return () => clearInterval(interval);
     }, [view]);
 
     const handlePublish = async () => {
         setIsPublishing(true);
         try {
-            const res = await fetch('/api/draft/approve', { method: 'POST' });
+            const res = await fetch('/api/draft/approve', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ custom_image_url: customImageUrl })
+            });
             const data = await res.json();
-            alert(data.message);
-            if (data.status === 'success') setDraftContent(null);
+            if (data.status === 'success') {
+                alert("Published to Facebook Timeline!");
+                setDraftContent(null);
+                setCustomImageUrl('');
+            }
         } catch (e) {
-            alert("Error publishing. Check console.");
+            alert("Failed to publish.");
         }
         setIsPublishing(false);
+    };
+
+    const handleManualReply = async (recipientId, instruction) => {
+        setReplyingTo(recipientId);
+        try {
+            const res = await fetch('/api/admin/manual_reply', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ recipient_id: recipientId, instruction: instruction || "Reply professionaly" })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                alert("Omni sent the reply!");
+            }
+        } catch (e) { alert("Failed to send reply."); }
+        setReplyingTo(null);
     };
 
     const toggleCall = async () => {
@@ -206,10 +241,10 @@ const App = () => {
                         <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px' }}>
                             <div style={{ height: '250px', backgroundColor: '#e2e8f0', position: 'relative', overflow: 'hidden' }}>
                                 <img 
-                                    src={`https://loremflickr.com/800/600/${imageKeyword || 'technology'}`} 
+                                    src={customImageUrl || `https://loremflickr.com/800/600/${imageKeyword || 'technology'}`} 
                                     alt="Post Suggestion" 
                                     style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'opacity 0.5s' }}
-                                    key={imageKeyword}
+                                    key={customImageUrl || imageKeyword}
                                 />
                                 <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
                                     📷 Suggested Visual: {imageKeyword}
@@ -218,6 +253,23 @@ const App = () => {
                             <div style={{ padding: '20px', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: '1.6', color: '#1e293b' }}>
                                 {draftContent || <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Waiting for Omni to generate a draft... ask in the chat!</span>}
                             </div>
+                        </div>
+
+                        {/* CUSTOM IMAGE OVERRIDE */}
+                        <div style={{ marginBottom: '20px' }}>
+                            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', display: 'block' }}>
+                                🖼️ Override Image URL (Optional)
+                            </label>
+                            <input 
+                                type="text"
+                                value={customImageUrl}
+                                onChange={(e) => setCustomImageUrl(e.target.value)}
+                                placeholder="Paste a DALL-E or Google Image link here..."
+                                style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                            />
+                            {customImageUrl && (
+                                <img src={customImageUrl} style={{ width: '100%', height: '100px', objectFit: 'contain', marginTop: '10px', borderRadius: '6px', border: '1px dashed #cbd5e1' }} alt="Preview Override" />
+                            )}
                         </div>
 
                         {/* DALL-E PROMPT SECTION */}
@@ -270,34 +322,82 @@ const App = () => {
                     </div>
                 </div>
 
-                {/* Middle: Live Engagement Monitor */}
-                <div style={{ padding: '0 20px 20px 20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-                    <div style={{ backgroundColor: '#1e293b', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.1)', color: 'white' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <h2 style={{ fontSize: '20px', fontWeight: '800', margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                📡 Live Engagement Monitor
-                                <span style={{ display: 'inline-block', width: '8px', height: '8px', backgroundColor: '#ef4444', borderRadius: '50%', animation: 'pulse 1.5s infinite' }}></span>
-                            </h2>
-                            <div style={{ fontSize: '12px', color: '#94a3b8' }}>Real-time Sethcon FB Page Activity</div>
+                {/* BOTTOM ROW: LEAD INBOX & ENGAGEMENT */}
+                <div style={{ display: 'flex', padding: '0 20px 20px 20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
+                    
+                    {/* LEFT: TARGETED LEAD INBOX */}
+                    <div style={{ flex: 1.5, backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', minWidth: '400px' }}>
+                        <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '20px', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                            <span>📩 Pending Lead Follow-up</span>
+                            <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>Recent Interactions</span>
+                        </h2>
+                        
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                            {conversations.length === 0 ? (
+                                <div style={{ padding: '40px', textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', border: '1px dashed #e2e8f0', borderRadius: '8px' }}>
+                                    All caught up! No recent un-replied messages found.
+                                </div>
+                            ) : conversations.map(thread => (
+                                <div key={thread.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '15px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                    <div style={{ flex: 1 }}>
+                                        <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#1e293b', marginBottom: '4px' }}>{thread.customer_name}</div>
+                                        <div style={{ fontSize: '12px', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '300px' }}>
+                                            "{thread.last_message}"
+                                        </div>
+                                    </div>
+                                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                                        <input 
+                                            id={`instr-${thread.customer_id}`}
+                                            type="text" 
+                                            placeholder="Instruction (Optional)..." 
+                                            style={{ fontSize: '11px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', width: '150px' }}
+                                        />
+                                        <button 
+                                            onClick={() => {
+                                                const instr = document.getElementById(`instr-${thread.customer_id}`).value;
+                                                handleManualReply(thread.customer_id, instr);
+                                            }}
+                                            disabled={replyingTo === thread.customer_id}
+                                            style={{ padding: '8px 15px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                                        >
+                                            {replyingTo === thread.customer_id ? 'Sending...' : '🤖 Omni Reply'}
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
+                    </div>
 
-                        <div style={{ height: '200px', overflowY: 'auto', backgroundColor: '#0f172a', borderRadius: '8px', padding: '15px', display: 'flex', flexDirection: 'column', gap: '10px' }} className="scrollbar-hidden">
+                    {/* RIGHT: ENGAGEMENT MONITOR */}
+                    <div style={{ flex: 1, backgroundColor: '#0f172a', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', color: 'white', minWidth: '350px' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <span style={{ width: '8px', height: '8px', backgroundColor: '#ef4444', borderRadius: '50%', display: 'inline-block' }}></span>
+                                Live Engagement Monitor
+                            </h2>
+                            <span style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase' }}>Real-time Sethcon FB Page Activity</span>
+                        </div>
+                        
+                        <div style={{ height: '300px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '5px' }}>
                             {liveEvents.length === 0 ? (
-                                <div style={{ color: '#475569', textAlign: 'center', marginTop: '70px', fontStyle: 'italic' }}>Listening for reactions, comments, and likes...</div>
+                                <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#475569', fontSize: '13px', fontStyle: 'italic' }}>
+                                    Listening for reactions, comments, and likes...
+                                </div>
                             ) : (
-                                liveEvents.map((evt, idx) => (
-                                    <div key={evt.id || idx} style={{ padding: '10px', backgroundColor: '#1e293b', borderRadius: '6px', borderLeft: `4px solid ${evt.type === 'comment' ? '#10b981' : '#3b82f6'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center', animation: idx === 0 ? 'slideIn 0.3s ease-out' : 'none' }}>
-                                        <div>
-                                            <span style={{ fontWeight: 'bold', color: '#f8fafc' }}>{evt.sender}</span>
-                                            <span style={{ color: '#94a3b8', margin: '0 8px' }}>•</span>
-                                            <span style={{ color: evt.type === 'comment' ? '#34d399' : '#60a5fa', textTransform: 'capitalize', fontSize: '11px', fontWeight: 'bold' }}>
-                                                {evt.reaction_type ? `Reacted ${evt.reaction_type}` : `${evt.type} added`}
-                                            </span>
-                                            {evt.message && <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '4px' }}>"{evt.message}"</div>}
+                                liveEvents.map((evt) => (
+                                    <div key={evt.id} style={{ backgroundColor: '#1e293b', padding: '12px', borderRadius: '8px', borderLeft: '4px solid #3b82f6' }}>
+                                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', display: 'flex', justifyContent: 'space-between' }}>
+                                            <span>{evt.type.toUpperCase()}</span>
+                                            <span>{new Date(evt.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                                         </div>
-                                        <div style={{ fontSize: '10px', color: '#475569' }}>
-                                            {new Date(evt.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                                        <div style={{ fontSize: '13px', color: '#f8fafc' }}>
+                                            <strong style={{ color: '#60a5fa' }}>{evt.sender}</strong> {evt.verb === 'add' ? (evt.type === 'reaction' ? 'reacted with' : 'added a') : evt.verb} {evt.type === 'reaction' ? <strong>{evt.reaction_type}</strong> : evt.type}
                                         </div>
+                                        {evt.message && (
+                                            <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '6px', fontStyle: 'italic', paddingLeft: '8px', borderLeft: '2px solid #475569' }}>
+                                                "{evt.message}"
+                                            </div>
+                                        )}
                                     </div>
                                 ))
                             )}
@@ -305,16 +405,21 @@ const App = () => {
                     </div>
                 </div>
 
-                {/* Bottom: CRM Leads Database iframe */}
-                <div style={{ padding: '0 20px 20px 20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
-                    <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column' }}>
-                        <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '10px', color: '#064e3b' }}>📊 Live Leads CRM Database</h2>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <p style={{ color: '#475569', fontSize: '14px', margin: 0 }}>Watch your AI capture leads in real-time below.</p>
-                            <a href="https://docs.google.com/spreadsheets/d/11cMPHQJzNcgEWeC7FY3doIGzIftaFdXp_hIgQ0pztg8/edit" target="_blank" rel="noreferrer" style={{ backgroundColor: '#f1f5f9', color: '#334155', padding: '8px 16px', borderRadius: '8px', textDecoration: 'none', fontSize: '13px', fontWeight: 'bold', border: '1px solid #cbd5e1' }}>✏️ Open Editor</a>
+                {/* BOTTOM: CRM LEAD DATABASE */}
+                <div style={{ padding: '0 20px 40px 20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
+                    <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>
+                            <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#064e3b', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                📊 Live Leads CRM Database
+                            </h2>
+                            <button 
+                                onClick={() => window.open('https://docs.google.com/spreadsheets/d/11cMPHQJzNcgEWeC7FY3doIGzIftaFdXp_hIgQ0pztg8/edit', '_blank')}
+                                style={{ padding: '8px 15px', backgroundColor: '#f1f5f9', color: '#475569', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
+                            >
+                                🖊️ Open Editor
+                            </button>
                         </div>
                         <iframe 
-                            src="https://docs.google.com/spreadsheets/d/11cMPHQJzNcgEWeC7FY3doIGzIftaFdXp_hIgQ0pztg8/htmlembed?widget=true&headers=false"
                             width="100%"
                             height="500px"
                             style={{ borderRadius: '8px', border: '1px solid #cbd5e1' }}

@@ -10,10 +10,12 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V3"  # Added Visual Marketing
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V4"  # Targeted Lead Follow-up
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems, 8k resolution, cinematic lighting"
+MAX_LIVE_EVENTS = 50
+MESSENGER_HISTORY = {}
 # -----------------------------
 # Add new clients here to instantly create their branded demo links!
 CLIENT_CONFIGS = {
@@ -197,18 +199,76 @@ async def get_image_prompt():
     return {"prompt": globals().get("CURRENT_IMAGE_PROMPT", "")}
 
 @app.post("/api/draft/approve")
-async def approve_draft():
+async def approve_draft(request: Request):
     """Approves and publishes the current draft from the Admin Portal."""
+    try:
+        data = await request.json()
+    except:
+        data = {}
+        
     draft = globals().get("CURRENT_DRAFT")
+    custom_image_url = data.get("custom_image_url")
+    
     if not draft:
         raise HTTPException(status_code=400, detail="No draft currently available.")
     
-    success = publish_to_facebook_page(draft)
+    success = publish_to_facebook_page(draft, image_url=custom_image_url)
     if success:
         globals()["CURRENT_DRAFT"] = None
         return {"status": "success", "message": "Draft published successfully to Facebook!"}
     else:
         raise HTTPException(status_code=500, detail="Failed to publish to Facebook.")
+
+# --- TARGETED LEAD FOLLOW-UP APIS ---
+@app.get("/api/admin/conversations")
+async def get_admin_conversations():
+    """Fetches recent conversations from the Facebook Page."""
+    if not fb_page_access_token:
+        return {"conversations": []}
+    
+    try:
+        # 1. Get Conversation IDs
+        url = "https://graph.facebook.com/v19.0/me/conversations"
+        params = {"access_token": fb_page_access_token, "fields": "participants,updated_time,unread_count,messages{message,from,created_time}"}
+        res = requests.get(url, params=params)
+        data = res.json()
+        
+        threads = []
+        for thread in data.get("data", []):
+            participants = thread.get("participants", {}).get("data", [])
+            customer = next((p for p in participants if p["id"] != "111141923698627"), {"name": "Unknown", "id": "unknown"})
+            
+            last_msg_obj = thread.get("messages", {}).get("data", [{}])[0]
+            threads.append({
+                "id": thread["id"],
+                "customer_name": customer["name"],
+                "customer_id": customer["id"],
+                "last_message": last_msg_obj.get("message", "[Non-text message]"),
+                "updated_time": thread["updated_time"],
+                "unread": thread.get("unread_count", 0) > 0
+            })
+        return {"threads": threads}
+    except Exception as e:
+        print(f"Error fetching conversations: {e}")
+        return {"threads": []}
+
+class ManualReplyRequest(BaseModel):
+    recipient_id: str
+    instruction: str = ""
+
+@app.post("/api/admin/manual_reply")
+async def manual_reply(request: ManualReplyRequest):
+    """Commands Omni to reply to a specific client."""
+    try:
+        # Fetch conversation history for context if possible
+        # For now, let's just generate a response based on the instruction
+        prompt = f"You are the SETHCON Omni AI. A client (ID: {request.recipient_id}) has sent us a message. COMMAND: {request.instruction}. Write a professional, high-converting reply following the Hunter Protocol. Return ONLY the reply text."
+        ai_reply = await get_ai_response(prompt)
+        
+        send_messenger_message(request.recipient_id, ai_reply)
+        return {"status": "success", "reply": ai_reply}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 class ChatRequest(BaseModel):
     message: str
@@ -625,15 +685,26 @@ async def process_facebook_comment(value: dict):
         print(f"ERROR in process_facebook_comment: {str(e)}")
         print(traceback.format_exc())
 
-def publish_to_facebook_page(post_text: str):
-    """Publishes a text post directly to the Sethcon Facebook Page Timeline."""
+def publish_to_facebook_page(post_text: str, image_url: str = None):
+    """Publishes a post (text or photo) directly to the Sethcon Facebook Page Timeline."""
     try:
         # Sethcon Page ID: 111141923698627
-        url = f"https://graph.facebook.com/v19.0/111141923698627/feed"
-        payload = {
-            "message": post_text,
-            "access_token": fb_page_access_token
-        }
+        if image_url:
+            # Post as a Photo
+            url = f"https://graph.facebook.com/v19.0/111141923698627/photos"
+            payload = {
+                "url": image_url,
+                "caption": post_text,
+                "access_token": fb_page_access_token
+            }
+        else:
+            # Post as a standard Feed status
+            url = f"https://graph.facebook.com/v19.0/111141923698627/feed"
+            payload = {
+                "message": post_text,
+                "access_token": fb_page_access_token
+            }
+        
         res = requests.post(url, data=payload)
         print(f"DEBUG: FB Publish Response: {res.text}")
         res.raise_for_status()
