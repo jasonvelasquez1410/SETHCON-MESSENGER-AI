@@ -25,6 +25,7 @@ const App = () => {
     const [isPublishing, setIsPublishing] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const [isDemoMode, setIsDemoMode] = useState(false); // Track if we are in demo mode
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -133,6 +134,7 @@ const App = () => {
             } catch (e) { }
         };
         const fetchConversations = async (manual = false) => {
+            if (isDemoMode && !manual) return; // Don't overwrite demo data unless manual refresh
             if (manual) setIsRefreshing(true);
             try {
                 const res = await fetch('/api/admin/conversations');
@@ -158,6 +160,7 @@ const App = () => {
     }, [view]);
 
     const handleRefresh = async () => {
+        setIsDemoMode(false); // Exit demo mode on refresh
         setIsRefreshing(true);
         try {
             const res = await fetch('/api/admin/conversations');
@@ -403,19 +406,22 @@ const App = () => {
                                     )}
 
                                     <button 
-                                        onClick={() => setConversations([{
-                                            id: 'demo_123',
-                                            type: 'comment', // Show it as a comment for demo
-                                            customer_name: 'Jane Doe (Demo Lead)',
-                                            customer_id: '123456789',
-                                            last_message: 'Hi, I saw your 25k AI Promo. Is it still available?',
-                                            history: [
-                                                { from: 'Client', text: 'hi' },
-                                                { from: 'Client', text: 'I saw your 25k AI Promo. Is it still available?' }
-                                            ],
-                                            updated_time: new Date().toISOString(),
-                                            unread: true
-                                        }])}
+                                        onClick={() => {
+                                            setIsDemoMode(true);
+                                            setConversations([{
+                                                id: 'demo_123',
+                                                type: 'comment',
+                                                customer_name: 'Jane Doe (Demo Lead)',
+                                                customer_id: '123456789',
+                                                last_message: 'Hi, I saw your 25k AI Promo. Is it still available?',
+                                                history: [
+                                                    { from: 'Client', text: 'hi' },
+                                                    { from: 'Client', text: 'I saw your 25k AI Promo. Is it still available?' }
+                                                ],
+                                                updated_time: new Date().toISOString(),
+                                                unread: true
+                                            }]);
+                                        }}
                                         style={{ padding: '12px 24px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 6px rgba(37, 99, 235, 0.2)' }}
                                     >✨ Click here to see the Buttons & History (Demo Mode)</button>
                                 </div>
