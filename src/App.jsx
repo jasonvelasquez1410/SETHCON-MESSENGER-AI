@@ -366,6 +366,38 @@ const App = () => {
                                 </div>
                             ))}
                         </div>
+
+                        {/* MANUAL TARGET ADDITION */}
+                        <div style={{ marginTop: '20px', paddingTop: '15px', borderTop: '1px dashed #e2e8f0' }}>
+                            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#64748b', marginBottom: '8px', display: 'block' }}>
+                                🎯 Or Target Specific ID Directly
+                            </label>
+                            <div style={{ display: 'flex', gap: '10px' }}>
+                                <input 
+                                    id="manual-id"
+                                    type="text" 
+                                    placeholder="Enter Facebook User ID..." 
+                                    style={{ flex: 1, fontSize: '12px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                                />
+                                <input 
+                                    id="manual-instr"
+                                    type="text" 
+                                    placeholder="Instructions for AI..." 
+                                    style={{ flex: 1.5, fontSize: '12px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                                />
+                                <button 
+                                    onClick={() => {
+                                        const id = document.getElementById('manual-id').value;
+                                        const instr = document.getElementById('manual-instr').value;
+                                        if (!id) return alert("Please enter a User ID");
+                                        handleManualReply(id, instr);
+                                    }}
+                                    style={{ padding: '8px 20px', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                                >
+                                    🚀 Direct AI Reply
+                                </button>
+                            </div>
+                        </div>
                     </div>
 
                     {/* RIGHT: ENGAGEMENT MONITOR */}
