@@ -69,6 +69,11 @@ const App = () => {
                 const res = await fetch(`/api/config?client=${clientId}`);
                 const theme = await res.json();
                 setClientConfig(theme);
+                
+                // Diagnostic check for Page Token (will be empty if not set in Vercel)
+                if (admin === 'secrethub' && !theme.has_page_token) {
+                    console.warn("ADMIN WARNING: FB_PAGE_ACCESS_TOKEN is not set in Vercel Dashboard!");
+                }
                 document.title = `${(theme.business_name || theme.name)} - Demo`;
 
                 setMessages([{
@@ -400,13 +405,13 @@ const App = () => {
                                     <button 
                                         onClick={() => setConversations([{
                                             id: 'demo_123',
+                                            type: 'comment', // Show it as a comment for demo
                                             customer_name: 'Jane Doe (Demo Lead)',
                                             customer_id: '123456789',
-                                            last_message: 'Hi, what services do you offer?',
+                                            last_message: 'Hi, I saw your 25k AI Promo. Is it still available?',
                                             history: [
                                                 { from: 'Client', text: 'hi' },
-                                                { from: 'Client', text: 'here i am again' },
-                                                { from: 'Client', text: 'what services do u offer?' }
+                                                { from: 'Client', text: 'I saw your 25k AI Promo. Is it still available?' }
                                             ],
                                             updated_time: new Date().toISOString(),
                                             unread: true

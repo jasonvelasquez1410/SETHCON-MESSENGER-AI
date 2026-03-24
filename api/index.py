@@ -177,7 +177,7 @@ async def get_config(client: str = "default"):
             "logo": "SC-ADM",
             "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
         }
-    return {**config, "id": client}
+    return {**config, "id": client, "has_page_token": bool(fb_page_access_token)}
 
 # --- LIVE EVENTS ENDPOINT ---
 @app.get("/api/events")
@@ -514,17 +514,30 @@ async def messenger_webhook(request: Request):
                                 "type": item,
                                 "verb": verb,
                                 "sender": sender_name,
-                                "sender_id": value.get("from", {}).get("id"), # CRITICAL: Store ID for replies
+                                "sender_id": value.get("from", {}).get("id"), # Store for replies
                                 "message": value.get("message", ""),
                                 "timestamp": int(time.time()),
-                                "reaction_type": value.get("reaction_type") # Only for reactions
+                                "reaction_type": value.get("reaction_type")
                             }
                             
+                            # PERSISTENCE: Log ALL comment/engagement events to Google Sheets too!
+                            # This ensures they don't disappear when Vercel reboots.
+                            if item == "comment" and verb == "add":
+                                log_lead_to_sheets({
+                                    "timestamp": datetime.now().isoformat(),
+                                    "client_name": sender_name,
+                                    "contact_info": f"FB_ID: {event_data['sender_id']}",
+                                    "website_url": f"Post: {value.get('post_id')}",
+                                    "service_category": "COMMENT_ENGAGEMENT",
+                                    "requirement": event_data['message'],
+                                    "status": "HOT" # Comments are usually hot leads
+                                })
+
                             if 'LIVE_EVENTS' not in globals(): globals()['LIVE_EVENTS'] = []
                             globals()['LIVE_EVENTS'].insert(0, event_data)
                             globals()['LIVE_EVENTS'] = globals()['LIVE_EVENTS'][:MAX_LIVE_EVENTS]
                             
-                            print(f"DEBUG Feed: Event {item} {verb} by {sender_name} (ID: {event_data['sender_id']}) added to Live Monitor.")
+                            print(f"DEBUG Feed: Event {item} {verb} by {sender_name} (ID: {event_data['sender_id']}) processed.")
 
                             # Specific logic for Auto-Replies (Comments only)
                             if item == "comment" and verb == "add":
@@ -705,11 +718,9 @@ async def process_facebook_comment(value: dict):
             "message": public_reply,
             "access_token": fb_page_access_token
         }
-        print(f"DEBUG FB: Sending public reply to {reply_url} with form-data payload")
+        print(f"DEBUG FB: Sending public reply to {reply_url}")
         res_public = requests.post(reply_url, data=reply_payload)
-        print(f"DEBUG: Public Comment Reply Status: {res_public.status_code}")
-        if res_public.status_code != 200:
-             print(f"DEBUG: Public Reply Error: {res_public.text}")
+        print(f"DEBUG FB: Public Reply Status: {res_public.status_code} - Response: {res_public.text}")
         
         # Send Private Lead Trigger via Graph API
         pm_url = f"https://graph.facebook.com/v19.0/me/messages?access_token={fb_page_access_token}"
@@ -719,9 +730,7 @@ async def process_facebook_comment(value: dict):
         }
         print(f"DEBUG FB: Sending private message to {pm_url}")
         res_private = requests.post(pm_url, json=pm_payload)
-        print(f"DEBUG: Private Message Send Status: {res_private.status_code}")
-        if res_private.status_code != 200:
-             print(f"DEBUG: Private Message Error: {res_private.text}")
+        print(f"DEBUG FB: Private Message Status: {res_private.status_code} - Response: {res_private.text}")
         
     except Exception as e:
         import traceback
