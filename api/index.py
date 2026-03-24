@@ -227,9 +227,9 @@ async def get_admin_conversations():
         return {"conversations": []}
     
     try:
-        # 1. Get Conversation IDs
+        # 1. Get Conversation IDs (Limit to 50 to give a better searchable history)
         url = "https://graph.facebook.com/v19.0/me/conversations"
-        params = {"access_token": fb_page_access_token, "fields": "participants,updated_time,unread_count,messages{message,from,created_time}"}
+        params = {"access_token": fb_page_access_token, "limit": 50, "fields": "participants,updated_time,unread_count,messages{message,from,created_time}"}
         res = requests.get(url, params=params)
         data = res.json()
         

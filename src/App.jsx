@@ -23,6 +23,7 @@ const App = () => {
     const [replyingTo, setReplyingTo] = useState(null); // ID of thread being replied to
     const [liveEvents, setLiveEvents] = useState([]); 
     const [isPublishing, setIsPublishing] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -327,40 +328,70 @@ const App = () => {
                     
                     {/* LEFT: TARGETED LEAD INBOX */}
                     <div style={{ flex: 1.5, backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', minWidth: '400px' }}>
-                        <h2 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '20px', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                            <span>📩 Pending Lead Follow-up</span>
-                            <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>Recent Interactions</span>
-                        </h2>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+                            <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
+                                <span>📩 Lead Inbox</span>
+                                <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>{conversations.length} total</span>
+                            </h2>
+                            <input 
+                                type="text"
+                                placeholder="🔍 Search by name..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px', width: '180px' }}
+                            />
+                        </div>
                         
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                            {conversations.length === 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '400px', overflowY: 'auto', paddingRight: '5px' }}>
+                            {conversations.filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase())).length === 0 ? (
                                 <div style={{ padding: '40px', textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', border: '1px dashed #e2e8f0', borderRadius: '8px' }}>
-                                    All caught up! No recent un-replied messages found.
+                                    No leads found matching your search.
                                 </div>
-                            ) : conversations.map(thread => (
-                                <div key={thread.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '15px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                                    <div style={{ flex: 1 }}>
-                                        <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#1e293b', marginBottom: '4px' }}>{thread.customer_name}</div>
-                                        <div style={{ fontSize: '12px', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '300px' }}>
-                                            "{thread.last_message}"
+                            ) : conversations.filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase())).map(thread => (
+                                <div key={thread.id} style={{ display: 'flex', flexDirection: 'column', padding: '15px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                                        <div>
+                                            <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#1e293b' }}>{thread.customer_name}</div>
+                                            <div style={{ fontSize: '11px', color: '#94a3b8' }}>ID: {thread.customer_id} <button onClick={() => { navigator.clipboard.writeText(thread.customer_id); alert("ID Copied!"); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>📋</button></div>
                                         </div>
+                                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>{new Date(thread.updated_time).toLocaleDateString()}</div>
                                     </div>
-                                    <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-                                        <input 
-                                            id={`instr-${thread.customer_id}`}
-                                            type="text" 
-                                            placeholder="Instruction (Optional)..." 
-                                            style={{ fontSize: '11px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', width: '150px' }}
-                                        />
+                                    
+                                    <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px', fontStyle: 'italic', borderLeft: '2px solid #e2e8f0', paddingLeft: '8px' }}>
+                                        "{thread.last_message}"
+                                    </div>
+
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                        <button 
+                                            onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting")}
+                                            style={{ padding: '6px 12px', backgroundColor: '#dcfce7', color: '#166534', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                        >👋 Follow-up</button>
+                                        <button 
+                                            onClick={() => handleManualReply(thread.customer_id, "Explain our AI Business Agent 25k PHP Flagship promo")}
+                                            style={{ padding: '6px 12px', backgroundColor: '#fef9c3', color: '#854d0e', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                        >🎯 AI Promo</button>
+                                        <button 
+                                            onClick={() => handleManualReply(thread.customer_id, "Ask for their business type and specific technical needs")}
+                                            style={{ padding: '6px 12px', backgroundColor: '#e0e7ff', color: '#3730a3', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                        >📋 Get Specs</button>
+                                        
+                                        <div style={{ flex: 1, minWidth: '150px' }}>
+                                            <input 
+                                                id={`instr-${thread.customer_id}`}
+                                                type="text" 
+                                                placeholder="Custom Instruction..." 
+                                                style={{ width: '100%', fontSize: '11px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                                            />
+                                        </div>
                                         <button 
                                             onClick={() => {
                                                 const instr = document.getElementById(`instr-${thread.customer_id}`).value;
                                                 handleManualReply(thread.customer_id, instr);
                                             }}
                                             disabled={replyingTo === thread.customer_id}
-                                            style={{ padding: '8px 15px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                                            style={{ padding: '8px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
                                         >
-                                            {replyingTo === thread.customer_id ? 'Sending...' : '🤖 Omni Reply'}
+                                            {replyingTo === thread.customer_id ? '...' : '🤖 Reply'}
                                         </button>
                                     </div>
                                 </div>
@@ -370,19 +401,19 @@ const App = () => {
                         {/* MANUAL TARGET ADDITION */}
                         <div style={{ marginTop: '20px', paddingTop: '15px', borderTop: '1px dashed #e2e8f0' }}>
                             <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#64748b', marginBottom: '8px', display: 'block' }}>
-                                🎯 Or Target Specific ID Directly
+                                🎯 Direct ID Entry (For buried leads)
                             </label>
-                            <div style={{ display: 'flex', gap: '10px' }}>
+                            <div style={{ display: 'flex', gap: '8px' }}>
                                 <input 
                                     id="manual-id"
                                     type="text" 
-                                    placeholder="Enter Facebook User ID..." 
+                                    placeholder="Facebook ID..." 
                                     style={{ flex: 1, fontSize: '12px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
                                 />
                                 <input 
                                     id="manual-instr"
                                     type="text" 
-                                    placeholder="Instructions for AI..." 
+                                    placeholder="Instruction..." 
                                     style={{ flex: 1.5, fontSize: '12px', padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
                                 />
                                 <button 
@@ -392,7 +423,7 @@ const App = () => {
                                         if (!id) return alert("Please enter a User ID");
                                         handleManualReply(id, instr);
                                     }}
-                                    style={{ padding: '8px 20px', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '6px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                                    style={{ padding: '8px 15px', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
                                 >
                                     🚀 Direct AI Reply
                                 </button>
@@ -407,10 +438,10 @@ const App = () => {
                                 <span style={{ width: '8px', height: '8px', backgroundColor: '#ef4444', borderRadius: '50%', display: 'inline-block' }}></span>
                                 Live Engagement Monitor
                             </h2>
-                            <span style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase' }}>Real-time Sethcon FB Page Activity</span>
+                            <span style={{ fontSize: '10px', color: '#94a3b8', textTransform: 'uppercase' }}>Sethcon FB Activity</span>
                         </div>
                         
-                        <div style={{ height: '300px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '5px' }}>
+                        <div style={{ height: '500px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '10px', paddingRight: '5px' }}>
                             {liveEvents.length === 0 ? (
                                 <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#475569', fontSize: '13px', fontStyle: 'italic' }}>
                                     Listening for reactions, comments, and likes...
@@ -418,18 +449,36 @@ const App = () => {
                             ) : (
                                 liveEvents.map((evt) => (
                                     <div key={evt.id} style={{ backgroundColor: '#1e293b', padding: '12px', borderRadius: '8px', borderLeft: '4px solid #3b82f6' }}>
-                                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '4px', display: 'flex', justifyContent: 'space-between' }}>
+                                        <div style={{ fontSize: '11px', color: '#94a3b8', marginBottom: '6px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                             <span>{evt.type.toUpperCase()}</span>
-                                            <span>{new Date(evt.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                            <div style={{ display: 'flex', gap: '5px' }}>
+                                                <button 
+                                                    onClick={() => { navigator.clipboard.writeText(evt.sender_id || ''); alert("ID Copied!"); }}
+                                                    style={{ background: '#334155', border: 'none', color: '#94a3b8', fontSize: '9px', padding: '2px 5px', borderRadius: '3px', cursor: 'pointer' }}
+                                                >📋 ID</button>
+                                                <span>{new Date(evt.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                                            </div>
                                         </div>
-                                        <div style={{ fontSize: '13px', color: '#f8fafc' }}>
+                                        <div style={{ fontSize: '13px', color: '#f8fafc', marginBottom: '8px' }}>
                                             <strong style={{ color: '#60a5fa' }}>{evt.sender}</strong> {evt.verb === 'add' ? (evt.type === 'reaction' ? 'reacted with' : 'added a') : evt.verb} {evt.type === 'reaction' ? <strong>{evt.reaction_type}</strong> : evt.type}
                                         </div>
                                         {evt.message && (
-                                            <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '6px', fontStyle: 'italic', paddingLeft: '8px', borderLeft: '2px solid #475569' }}>
+                                            <div style={{ fontSize: '12px', color: '#cbd5e1', marginTop: '6px', fontStyle: 'italic', paddingLeft: '8px', borderLeft: '2px solid #475569', marginBottom: '10px' }}>
                                                 "{evt.message}"
                                             </div>
                                         )}
+                                        
+                                        {/* QUICK ACTION BUTTONS FOR MONITOR */}
+                                        <div style={{ display: 'flex', gap: '5px', marginTop: '5px' }}>
+                                            <button 
+                                                onClick={() => handleManualReply(evt.sender_id, "Slide into DMs with a professional consultative greeting")}
+                                                style={{ flex: 1, padding: '4px', fontSize: '10px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                                            >👋 Reply</button>
+                                            <button 
+                                                onClick={() => handleManualReply(evt.sender_id, "Send 25k AI Promo details")}
+                                                style={{ flex: 1, padding: '4px', fontSize: '10px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                                            >🎯 Promo</button>
+                                        </div>
                                     </div>
                                 ))
                             )}
