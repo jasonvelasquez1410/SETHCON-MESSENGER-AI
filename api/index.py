@@ -255,6 +255,7 @@ async def get_admin_conversations():
             
             threads.append({
                 "id": thread["id"],
+                "type": "message",
                 "customer_name": customer["name"],
                 "customer_id": customer["id"],
                 "last_message": history[-1]["text"] if history else "[No messages]",
@@ -262,7 +263,33 @@ async def get_admin_conversations():
                 "updated_time": thread["updated_time"],
                 "unread": thread.get("unread_count", 0) > 0
             })
-        return {"threads": threads}
+        
+        # 3. MERGE RECENT FEED EVENTS (Comments/Engagement) as "Potential Leads"
+        # This allows the Admin to see who commented and click "Follow-up" to DM them.
+        from datetime import datetime
+        live_events = globals().get("LIVE_EVENTS", [])
+        
+        # Deduplicate: If they are already in threads (Inbox), we don't necessarily need them twice
+        # unless it's a very recent comment. Let's merge them as separate "Comment" type entries.
+        existing_messenger_ids = {t["customer_id"] for t in threads}
+        
+        for evt in live_events:
+            if evt.get("type") in ["comment", "post"] and evt.get("sender_id"):
+                # Even if they messaged, show their recent comment as a trigger
+                threads.append({
+                    "id": evt["id"],
+                    "type": "comment",
+                    "customer_name": f"{evt['sender']} (Commenter)",
+                    "customer_id": evt["sender_id"],
+                    "last_message": evt["message"] or f"Reacted with {evt.get('reaction_type', 'like')}",
+                    "history": [{"from": "Client", "text": evt["message"] or f"<{evt['type']} engagement>"}],
+                    "updated_time": datetime.fromtimestamp(evt["timestamp"]).isoformat(),
+                    "unread": True # Show as unread/new
+                })
+
+        # Sort combined list by most recent time
+        threads.sort(key=lambda x: x["updated_time"], reverse=True)
+        return {"threads": threads[:100]} # Return top 100 combined leads
     except Exception as e:
         print(f"Error fetching conversations: {e}")
         return {"threads": []}
@@ -487,6 +514,7 @@ async def messenger_webhook(request: Request):
                                 "type": item,
                                 "verb": verb,
                                 "sender": sender_name,
+                                "sender_id": value.get("from", {}).get("id"), # CRITICAL: Store ID for replies
                                 "message": value.get("message", ""),
                                 "timestamp": int(time.time()),
                                 "reaction_type": value.get("reaction_type") # Only for reactions
@@ -496,7 +524,7 @@ async def messenger_webhook(request: Request):
                             globals()['LIVE_EVENTS'].insert(0, event_data)
                             globals()['LIVE_EVENTS'] = globals()['LIVE_EVENTS'][:MAX_LIVE_EVENTS]
                             
-                            print(f"DEBUG Feed: Event {item} {verb} by {sender_name} added to Live Monitor.")
+                            print(f"DEBUG Feed: Event {item} {verb} by {sender_name} (ID: {event_data['sender_id']}) added to Live Monitor.")
 
                             # Specific logic for Auto-Replies (Comments only)
                             if item == "comment" and verb == "add":

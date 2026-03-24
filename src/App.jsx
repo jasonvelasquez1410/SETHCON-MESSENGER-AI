@@ -348,8 +348,8 @@ const App = () => {
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                                 <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-                                    <span>📩 Lead Inbox</span>
-                                    <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>{conversations.length} total</span>
+                                    <span>📩 Unified Lead Tracker</span>
+                                    <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>{conversations.length} identified</span>
                                 </h2>
                                 <button 
                                     onClick={handleRefresh}
@@ -438,18 +438,34 @@ const App = () => {
                                     </div>
 
                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                        {/* TYPE BADGE */}
+                                        <div style={{ 
+                                            fontSize: '9px', 
+                                            fontWeight: 'bold', 
+                                            padding: '2px 6px', 
+                                            borderRadius: '4px', 
+                                            textTransform: 'uppercase',
+                                            backgroundColor: thread.type === 'comment' ? '#fef3c7' : '#dcfce7',
+                                            color: thread.type === 'comment' ? '#92400e' : '#166534',
+                                            border: `1px solid ${thread.type === 'comment' ? '#fde68a' : '#bbf7d0'}`
+                                        }}>
+                                            {thread.type === 'comment' ? '💬 Comment' : '✉️ Message'}
+                                        </div>
+
                                         <button 
-                                            onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting")}
-                                            style={{ padding: '6px 12px', backgroundColor: '#dcfce7', color: '#166534', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                                        >👋 Follow-up</button>
+                                            onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting acknowledging their interest")}
+                                            style={{ padding: '6px 12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                        >🎯 Follow-up</button>
+                                        
                                         <button 
-                                            onClick={() => handleManualReply(thread.customer_id, "Explain our AI Business Agent 25k PHP Flagship promo")}
-                                            style={{ padding: '6px 12px', backgroundColor: '#fef9c3', color: '#854d0e', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                                        >🎯 AI Promo</button>
+                                            onClick={() => handleManualReply(thread.customer_id, "Ask for their business type and specific technical needs to provide a custom quote")}
+                                            style={{ padding: '6px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                        >💬 Direct Message</button>
+
                                         <button 
-                                            onClick={() => handleManualReply(thread.customer_id, "Ask for their business type and specific technical needs")}
-                                            style={{ padding: '6px 12px', backgroundColor: '#e0e7ff', color: '#3730a3', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                                        >📋 Get Specs</button>
+                                            onClick={() => handleManualReply(thread.customer_id, "Explain our AI Business Agent 25k PHP Flagship promo and ask if they want a demo")}
+                                            style={{ padding: '6px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                        >🚀 Engage (Promo)</button>
                                         
                                         <div style={{ flex: 1, minWidth: '150px' }}>
                                             <input 
@@ -577,6 +593,7 @@ const App = () => {
                             </button>
                         </div>
                         <iframe 
+                            src="https://docs.google.com/spreadsheets/d/11cMPHQJzNcgEWeC7FY3doIGzIftaFdXp_hIgQ0pztg8/preview?gid=0&gridlines=false"
                             width="100%"
                             height="500px"
                             style={{ borderRadius: '8px', border: '1px solid #cbd5e1' }}
