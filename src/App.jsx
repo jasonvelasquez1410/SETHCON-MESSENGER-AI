@@ -157,7 +157,7 @@ const App = () => {
         window.refreshLeads = () => fetchConversations(true);
 
         return () => clearInterval(interval);
-    }, [view]);
+    }, [view, isDemoMode]); // Add isDemoMode to dependencies
 
     const handleRefresh = async () => {
         setIsDemoMode(false); // Exit demo mode on refresh
