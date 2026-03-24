@@ -10,7 +10,7 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V5"  # Quick-Action Follow-ups
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V6"  # History & Refresh
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems, 8k resolution, cinematic lighting"
@@ -243,14 +243,22 @@ async def get_admin_conversations():
             # Filter out the page itself to find the customer
             customer = next((p for p in participants if p["id"] != my_id), {"name": "User", "id": "unknown"})
             
-            last_msgs = thread.get("messages", {}).get("data", [])
-            last_msg_text = last_msgs[0].get("message", "[Non-text message]") if last_msgs else "[No messages]"
+            # 2. Get history (last 3 messages)
+            raw_msgs = thread.get("messages", {}).get("data", [])
+            history = []
+            # We take the first 3 (which are latest in FB API) and reverse them for chronological display
+            for m in reversed(raw_msgs[:3]): 
+                history.append({
+                    "from": "You" if (m.get("from") and m.get("from").get("id") == my_id) else "Client",
+                    "text": m.get("message", "[Non-text]")
+                })
             
             threads.append({
                 "id": thread["id"],
                 "customer_name": customer["name"],
                 "customer_id": customer["id"],
-                "last_message": last_msg_text,
+                "last_message": history[-1]["text"] if history else "[No messages]",
+                "history": history,
                 "updated_time": thread["updated_time"],
                 "unread": thread.get("unread_count", 0) > 0
             })

@@ -24,6 +24,7 @@ const App = () => {
     const [liveEvents, setLiveEvents] = useState([]); 
     const [isPublishing, setIsPublishing] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
+    const [isRefreshing, setIsRefreshing] = useState(false);
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -126,12 +127,14 @@ const App = () => {
                 setImagePrompt(dataP.prompt);
             } catch (e) { }
         };
-        const fetchConversations = async () => {
+        const fetchConversations = async (manual = false) => {
+            if (manual) setIsRefreshing(true);
             try {
                 const res = await fetch('/api/admin/conversations');
                 const data = await res.json();
                 setConversations(data.threads || []);
             } catch (e) { }
+            if (manual) setIsRefreshing(false);
         };
         fetchKeywords();
         fetchConversations();
@@ -142,8 +145,22 @@ const App = () => {
             fetchKeywords();
             fetchConversations();
         }, 5000);
+
+        // Expose to window for manual button
+        window.refreshLeads = () => fetchConversations(true);
+
         return () => clearInterval(interval);
     }, [view]);
+
+    const handleRefresh = async () => {
+        setIsRefreshing(true);
+        try {
+            const res = await fetch('/api/admin/conversations');
+            const data = await res.json();
+            setConversations(data.threads || []);
+        } catch (e) { }
+        setIsRefreshing(false);
+    };
 
     const handlePublish = async () => {
         setIsPublishing(true);
@@ -329,10 +346,30 @@ const App = () => {
                     {/* LEFT: TARGETED LEAD INBOX */}
                     <div style={{ flex: 1.5, backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', minWidth: '400px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-                                <span>📩 Lead Inbox</span>
-                                <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>{conversations.length} total</span>
-                            </h2>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                                <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
+                                    <span>📩 Lead Inbox</span>
+                                    <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>{conversations.length} total</span>
+                                </h2>
+                                <button 
+                                    onClick={handleRefresh}
+                                    disabled={isRefreshing}
+                                    style={{ 
+                                        padding: '5px 10px', 
+                                        backgroundColor: '#f1f5f9', 
+                                        border: '1px solid #e2e8f0', 
+                                        borderRadius: '6px', 
+                                        fontSize: '12px', 
+                                        cursor: isRefreshing ? 'not-allowed' : 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        color: '#475569'
+                                    }}
+                                >
+                                    {isRefreshing ? '⌛' : '🔄'} Refresh
+                                </button>
+                            </div>
                             <input 
                                 type="text"
                                 placeholder="🔍 Search by name..."
@@ -368,8 +405,17 @@ const App = () => {
                                         <div style={{ fontSize: '10px', color: '#94a3b8' }}>{new Date(thread.updated_time).toLocaleDateString()}</div>
                                     </div>
                                     
-                                    <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px', fontStyle: 'italic', borderLeft: '2px solid #e2e8f0', paddingLeft: '8px' }}>
-                                        "{thread.last_message}"
+                                    <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px', borderLeft: '2px solid #e2e8f0', paddingLeft: '10px', backgroundColor: '#fff', borderRadius: '4px', padding: '10px' }}>
+                                        <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '5px', fontWeight: 'bold', textTransform: 'uppercase' }}>Recent History</div>
+                                        {(thread.history || []).map((msg, idx) => (
+                                            <div key={idx} style={{ marginBottom: '4px', display: 'flex', gap: '5px' }}>
+                                                <span style={{ fontWeight: 'bold', minWidth: '40px', color: msg.from === 'You' ? '#065f46' : '#1e40af' }}>{msg.from}:</span>
+                                                <span style={{ color: '#334155' }}>{msg.text}</span>
+                                            </div>
+                                        ))}
+                                        {(!thread.history || thread.history.length === 0) && (
+                                            <div style={{ fontStyle: 'italic' }}>"{thread.last_message}"</div>
+                                        )}
                                     </div>
 
                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
