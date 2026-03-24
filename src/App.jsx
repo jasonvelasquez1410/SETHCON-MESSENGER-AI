@@ -344,8 +344,19 @@ const App = () => {
                         
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '400px', overflowY: 'auto', paddingRight: '5px' }}>
                             {conversations.filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase())).length === 0 ? (
-                                <div style={{ padding: '40px', textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', border: '1px dashed #e2e8f0', borderRadius: '8px' }}>
-                                    No leads found matching your search.
+                                <div style={{ padding: '40px', textAlign: 'center', backgroundColor: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '12px' }}>
+                                    <div style={{ color: '#94a3b8', fontStyle: 'italic', marginBottom: '15px' }}>No recent leads found in your Facebook Inbox.</div>
+                                    <button 
+                                        onClick={() => setConversations([{
+                                            id: 'demo_123',
+                                            customer_name: 'John Doe (Demo Lead)',
+                                            customer_id: '123456789',
+                                            last_message: 'How much for the AI Business Agent?',
+                                            updated_time: new Date().toISOString(),
+                                            unread: true
+                                        }])}
+                                        style={{ padding: '8px 20px', backgroundColor: '#dbeafe', color: '#1e40af', border: 'none', borderRadius: '8px', fontSize: '12px', fontWeight: 'bold', cursor: 'pointer' }}
+                                    >✨ Show Demo Lead to see buttons</button>
                                 </div>
                             ) : conversations.filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase())).map(thread => (
                                 <div key={thread.id} style={{ display: 'flex', flexDirection: 'column', padding: '15px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>

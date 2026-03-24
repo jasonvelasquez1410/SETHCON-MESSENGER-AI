@@ -227,6 +227,10 @@ async def get_admin_conversations():
         return {"conversations": []}
     
     try:
+        # 0. Get our own Page ID dynamically
+        me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}")
+        my_id = me_res.json().get("id", "111141923698627") # Fallback to hardcoded if API fails
+        
         # 1. Get Conversation IDs (Limit to 50 to give a better searchable history)
         url = "https://graph.facebook.com/v19.0/me/conversations"
         params = {"access_token": fb_page_access_token, "limit": 50, "fields": "participants,updated_time,unread_count,messages{message,from,created_time}"}
@@ -236,14 +240,17 @@ async def get_admin_conversations():
         threads = []
         for thread in data.get("data", []):
             participants = thread.get("participants", {}).get("data", [])
-            customer = next((p for p in participants if p["id"] != "111141923698627"), {"name": "Unknown", "id": "unknown"})
+            # Filter out the page itself to find the customer
+            customer = next((p for p in participants if p["id"] != my_id), {"name": "User", "id": "unknown"})
             
-            last_msg_obj = thread.get("messages", {}).get("data", [{}])[0]
+            last_msgs = thread.get("messages", {}).get("data", [])
+            last_msg_text = last_msgs[0].get("message", "[Non-text message]") if last_msgs else "[No messages]"
+            
             threads.append({
                 "id": thread["id"],
                 "customer_name": customer["name"],
                 "customer_id": customer["id"],
-                "last_message": last_msg_obj.get("message", "[Non-text message]"),
+                "last_message": last_msg_text,
                 "updated_time": thread["updated_time"],
                 "unread": thread.get("unread_count", 0) > 0
             })
