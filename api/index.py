@@ -15,7 +15,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V18"  # Text-First Flow + Public Comment Replies
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V19"  # Final Deployment Trigger
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
