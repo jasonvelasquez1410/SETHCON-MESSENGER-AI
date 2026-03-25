@@ -18,6 +18,7 @@ const App = () => {
     const [draftContent, setDraftContent] = useState(null);
     const [imageKeyword, setImageKeyword] = useState('technology');
     const [imagePrompt, setImagePrompt] = useState('');
+    const [imageSeed, setImageSeed] = useState(12345);
     const [customImageUrl, setCustomImageUrl] = useState('');
     const [conversations, setConversations] = useState([]);
     const [replyingTo, setReplyingTo] = useState(null); // ID of thread being replied to
@@ -114,6 +115,7 @@ const App = () => {
                 const res = await fetch('/api/draft');
                 const data = await res.json();
                 setDraftContent(data.draft);
+                if (data.seed) setImageSeed(data.seed);
                 // If backend says 'generating', it means a background task was started
                 if (data.status === 'generating') {
                     console.log("Omni is auto-generating today's suggestion...");
@@ -257,6 +259,7 @@ const App = () => {
                 const draftRes = await fetch('/api/draft');
                 const draftData = await draftRes.json();
                 setDraftContent(draftData.draft);
+                if (draftData.seed) setImageSeed(draftData.seed);
             }
         } catch (e) { alert("Failed to suggest post."); }
         setIsLoading(false);
@@ -338,7 +341,7 @@ const App = () => {
                             )}
                             <div style={{ height: '250px', backgroundColor: '#e2e8f0', position: 'relative', overflow: 'hidden' }}>
                                 <img 
-                                    src={customImageUrl || `https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${draftContent?.length || 0}`} 
+                                    src={customImageUrl || `https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${imageSeed}`} 
                                     alt="Post Suggestion" 
                                     style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'opacity 0.5s' }}
                                     key={customImageUrl || imageKeyword}

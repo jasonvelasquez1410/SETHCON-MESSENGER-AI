@@ -10,10 +10,11 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V9.2"  # UI Fixes + Loading Feedback
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V9.3"  # Persistent Image Seeding
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems, 8k resolution, cinematic lighting"
+CURRENT_IMAGE_SEED = 12345 # NEW: Stable seed for visual
 MAX_LIVE_EVENTS = 50
 MESSENGER_HISTORY = {}
 # -----------------------------
@@ -180,15 +181,13 @@ async def get_live_events():
 
 # --- WEB ADMIN DRAFT APIS ---
 @app.get("/api/draft")
-async def get_draft(background_tasks: BackgroundTasks):
-    """Returns the current draft, or triggers a default one if None."""
-    draft = globals().get("CURRENT_DRAFT")
-    if not draft:
-        # Trigger an automated 'Daily Suggestion' in the background if none exists
-        # We default to the 25k_promo as it's the flagship
+def get_draft(background_tasks: BackgroundTasks):
+    global CURRENT_DRAFT, CURRENT_IMAGE_SEED
+    if CURRENT_DRAFT is None:
+        # Proactively trigger a suggestion in background if none exists
         background_tasks.add_task(suggest_post, SuggestPostRequest(context="25k_promo"))
-        return {"draft": None, "status": "generating"}
-    return {"draft": draft, "status": "ready"}
+        return {"draft": None, "status": "generating", "seed": CURRENT_IMAGE_SEED}
+    return {"draft": CURRENT_DRAFT, "status": "ready", "seed": CURRENT_IMAGE_SEED}
 
 @app.get("/api/draft/image_keyword")
 async def get_image_keyword():
@@ -388,6 +387,9 @@ class SuggestPostRequest(BaseModel):
 @app.post("/api/admin/suggest_post")
 async def suggest_post(request: SuggestPostRequest):
     """Manually triggers a post suggestion from the Admin Hub."""
+    global CURRENT_DRAFT, CURRENT_IMAGE_KEYWORD, CURRENT_IMAGE_PROMPT, CURRENT_IMAGE_SEED
+    import random
+    CURRENT_IMAGE_SEED = random.randint(1, 1000000)
     try:
         context_prompts = {
             "25k_promo": "our ₱25,000 AI Business Agent Flagship promo, which includes 24/7 lead capture and 6 months free maintenance.",
