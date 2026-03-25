@@ -315,8 +315,11 @@ async def get_admin_conversations():
         threads.sort(key=lambda x: x["updated_time"], reverse=True)
         return {"threads": threads[:100]} # Return top 100 combined leads
     except Exception as e:
-        print(f"Error fetching conversations: {e}")
-        return {"threads": []}
+        import traceback
+        error_msg = f"{str(e)}\n{traceback.format_exc()}"
+        print(f"Error fetching conversations: {error_msg}")
+        # For temporary debugging on Vercel, return the error
+        return {"threads": [], "debug_error": str(e)}
 
 class ManualReplyRequest(BaseModel):
     recipient_id: str
