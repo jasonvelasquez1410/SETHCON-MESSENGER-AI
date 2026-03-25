@@ -15,7 +15,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V15"  # Static Visuals via Deterministic Hashing
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V16"  # Async Optimization + Speed Boost
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
@@ -394,13 +394,20 @@ class SuggestPostRequest(BaseModel):
     context: str = "general"
 
 @app.post("/api/admin/suggest_post")
-async def suggest_post(request: SuggestPostRequest):
-    """Manually triggers a post suggestion from the Admin Hub."""
+async def suggest_post_trigger(request: SuggestPostRequest, background_tasks: BackgroundTasks):
+    """Triggers post generation in the background to avoid Vercel timeouts."""
+    globals()["CURRENT_DRAFT"] = None
+    background_tasks.add_task(generate_post_background, request.context)
+    return {"status": "generating"}
+
+async def generate_post_background(context: str):
+    """The actual AI heavy lifting moved to a background process."""
     global CURRENT_DRAFT, CURRENT_IMAGE_KEYWORD, CURRENT_IMAGE_PROMPT, CURRENT_IMAGE_SEED
     import hashlib
     # Generate stable seed based on date + context (pillar)
-    seed_base = f"{datetime.datetime.now().strftime('%Y%m%d')}_{request.context}"
+    seed_base = f"{datetime.datetime.now().strftime('%Y%m%d')}_{context}"
     CURRENT_IMAGE_SEED = int(hashlib.md5(seed_base.encode()).hexdigest(), 16) % 1000000
+    
     try:
         context_prompts = {
             "25k_promo": "our ₱25,000 AI Business Agent Flagship promo, which includes 24/7 lead capture and 6 months free maintenance.",
@@ -411,15 +418,14 @@ async def suggest_post(request: SuggestPostRequest):
             "trending": "current IT trends like AI automation and secure cloud networking."
         }
         
-        topic = context_prompts.get(request.context, "SETHCON Technologies' overall expertise in AI, Security, and IT Solutions.")
-        
-        promo_context = " Focus on the ₱25,000 Flagship incentive which includes 24/7 lead capture and 6 months free maintenance." if request.context == "25k_promo" else ""
+        topic = context_prompts.get(context, "SETHCON Technologies' overall expertise in AI, Security, and IT Solutions.")
+        promo_context = " Focus on the ₱25,000 Flagship incentive which includes 24/7 lead capture and 6 months free maintenance." if context == "25k_promo" else ""
         
         prompt = f"Write a professional, high-converting Facebook post for SETHCON Technologies Corp. centered on: {topic}.{promo_context} Include emojis, a call to action, and hashtags. Return ONLY the post text wrapped in <draft> tags, a 2-word keyword in <image_keyword> tags, and a DALL-E prompt in <image_prompt> tags."
         
         ai_response = await get_ai_response(prompt)
         
-        # Extract tags manually to update globals if needed
+        # Extract tags
         import re
         if "<draft>" in ai_response.lower():
             draft_match = re.search(r'<draft>(.*?)</draft>', ai_response, re.DOTALL | re.IGNORECASE)
@@ -433,9 +439,9 @@ async def suggest_post(request: SuggestPostRequest):
             ip_match = re.search(r'<image_prompt>(.*?)</image_prompt>', ai_response, re.DOTALL | re.IGNORECASE)
             if ip_match: globals()["CURRENT_IMAGE_PROMPT"] = ip_match.group(1).strip()
 
-        return {"status": "success", "response": ai_response}
+        print(f"DEBUG: Background generation complete for {context}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        print(f"ERROR in background post generation: {e}")
 
 class SaveClientRequest(BaseModel):
     client_id: str

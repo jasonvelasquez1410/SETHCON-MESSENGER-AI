@@ -116,12 +116,11 @@ const App = () => {
             try {
                 const res = await fetch('/api/draft');
                 const data = await res.json();
-                setDraftContent(data.draft);
-                if (data.seed) setImageSeed(data.seed);
-                // If backend says 'generating', it means a background task was started
-                if (data.status === 'generating') {
-                    console.log("Omni is auto-generating today's suggestion...");
+                if (data.draft) {
+                    setDraftContent(data.draft);
+                    setIsLoading(false);
                 }
+                if (data.seed) setImageSeed(data.seed);
             } catch (e) { }
         };
         const fetchEvents = async () => {
@@ -250,23 +249,19 @@ const App = () => {
 
     const handleSuggestPost = async (context) => {
         setIsLoading(true);
+        setDraftContent(null); // Clear old to show spinner
         setSelectedPillar(context);
         try {
-            const res = await fetch('/api/admin/suggest_post', {
+            await fetch('/api/admin/suggest_post', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ context })
             });
-            const data = await res.json();
-            if (data.status === 'success') {
-                const draftRes = await fetch('/api/draft');
-                const draftData = await draftRes.json();
-                setDraftContent(draftData.draft);
-                if (draftData.seed) setImageSeed(draftData.seed);
-            }
-        } catch (e) { alert("Failed to suggest post."); }
-        setIsLoading(false);
-        // Keep selectedPillar for a moment or clear it if you want
+            // Polling will pick up the new draft
+        } catch (e) { 
+            console.error("Suggestion error:", e);
+            setIsLoading(false);
+        }
     };
 
     const toggleCall = async () => {
