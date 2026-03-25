@@ -10,7 +10,7 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V7"  # History & Refresh
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V8"  # Private Reply Upgraded
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems, 8k resolution, cinematic lighting"
@@ -137,9 +137,7 @@ fb_verify_token = os.getenv("FB_VERIFY_TOKEN", "").strip()
 # Replace this with the URL from your Google Apps Script deployment
 LEAD_SHEET_URL = os.getenv("LEAD_SHEET_URL", "https://script.google.com/macros/s/AKfycbzL4O5t-GRFGm9qUSNkEeMkOB51-Zfdys583PyCiZ4euoZLT0x2bkHBIcbATdATBbRR/exec")
 
-# --- MESSENGER HISTORY ---
 # In-memory caches (Reset when Vercel spins down)
-MESSENGER_HISTORY = {} 
 LIVE_EVENTS = [] # NEW: For the Admin Engagement Monitor
 MAX_HISTORY = 10
 MAX_LIVE_EVENTS = 50
