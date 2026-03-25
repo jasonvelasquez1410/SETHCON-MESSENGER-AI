@@ -19,7 +19,7 @@ const App = () => {
     const [draftContent, setDraftContent] = useState(null);
     const [imageKeyword, setImageKeyword] = useState('technology');
     const [imagePrompt, setImagePrompt] = useState('');
-    const [imageSeed, setImageSeed] = useState(12345);
+    const [imageSeed, setImageSeed] = useState(null); // Wait for backend
     const [customImageUrl, setCustomImageUrl] = useState('');
     const [conversations, setConversations] = useState([]);
     const [replyingTo, setReplyingTo] = useState(null); // ID of thread being replied to
@@ -362,12 +362,14 @@ const App = () => {
                                         />
                                     )
                                 ) : (
-                                    <img 
-                                        src={`https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${imageSeed}`} 
-                                        alt="AI Suggestion" 
-                                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }} 
-                                        onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=800&auto=format&fit=crop'; }}
-                                    />
+                                    imageSeed && (
+                                        <img 
+                                            src={`https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${imageSeed}`} 
+                                            alt="AI Suggestion" 
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }} 
+                                            onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=800&auto=format&fit=crop'; }}
+                                        />
+                                    )
                                 )}
                                 <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold', zIndex: 5 }}>
                                     {customImageUrl ? '📤 Final Media' : `🤖 Suggested Visual: ${imageKeyword}`}

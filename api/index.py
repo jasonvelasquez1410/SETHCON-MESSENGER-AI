@@ -10,7 +10,7 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V11.1"  # Proactive + Manual + Live Indicator
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V12"  # Visual Stability + Corrected Page ID Ref
 CURRENT_DRAFT = None
 LAST_EVENT_TIME = 0 # NEW: Track when we last heard from FB
 CURRENT_IMAGE_KEYWORD = "technology" 
@@ -229,7 +229,7 @@ async def get_admin_conversations():
     try:
         # 0. Get our own Page ID dynamically
         me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}")
-        my_id = me_res.json().get("id", "111141923698627") # Fallback to hardcoded if API fails
+        my_id = me_res.json().get("id", "100057078954858") # Corrected Page ID from user link
         
         # 1. Get Conversation IDs (Limit to 50 to give a better searchable history)
         url = "https://graph.facebook.com/v19.0/me/conversations"
@@ -826,7 +826,7 @@ async def process_facebook_comment(value: dict):
         print(f"DEBUG AI: Processing comment '{message_text}' from {sender_name} (ID: {sender_id})")
         
         # Prevent replying to our own page's comments! (Sethcon Page ID: 111141923698627)
-        if str(sender_id) == "111141923698627":
+        if str(sender_id) == "100057078954858":
             print("DEBUG: Ignored our own comment.")
             return
             
@@ -874,10 +874,10 @@ async def process_facebook_comment(value: dict):
 def publish_to_facebook_page(post_text: str, image_url: str = None):
     """Publishes a post (text or photo) directly to the Sethcon Facebook Page Timeline."""
     try:
-        # Sethcon Page ID: 111141923698627
+        # Sethcon Page ID: 100057078954858
         if image_url:
             # Post as a Photo
-            url = f"https://graph.facebook.com/v19.0/111141923698627/photos"
+            url = f"https://graph.facebook.com/v19.0/100057078954858/photos"
             payload = {
                 "url": image_url,
                 "caption": post_text,
@@ -885,7 +885,7 @@ def publish_to_facebook_page(post_text: str, image_url: str = None):
             }
         else:
             # Post as a standard Feed status
-            url = f"https://graph.facebook.com/v19.0/111141923698627/feed"
+            url = f"https://graph.facebook.com/v19.0/100057078954858/feed"
             payload = {
                 "message": post_text,
                 "access_token": fb_page_access_token
