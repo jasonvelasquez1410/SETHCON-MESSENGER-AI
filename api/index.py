@@ -10,8 +10,9 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V10"  # Manual Media Uploads + No Auto-Visuals
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V11.1"  # Proactive + Manual + Live Indicator
 CURRENT_DRAFT = None
+LAST_EVENT_TIME = 0 # NEW: Track when we last heard from FB
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems, 8k resolution, cinematic lighting"
 CURRENT_IMAGE_SEED = 12345 # NEW: Stable seed for visual
@@ -171,7 +172,7 @@ async def get_config(client: str = "default"):
             "logo": "SC-ADM",
             "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
         }
-    return {**config, "id": client, "has_page_token": bool(fb_page_access_token)}
+    return {**config, "id": client, "has_page_token": bool(fb_page_access_token), "last_event": globals().get("LAST_EVENT_TIME", 0)}
 
 # --- LIVE EVENTS ENDPOINT ---
 @app.get("/api/events")
@@ -603,6 +604,8 @@ async def verify_webhook(request: Request):
 @app.post("/api/webhook")
 async def messenger_webhook(request: Request):
     """Handles messages and postbacks sent to the Facebook Page."""
+    global LAST_EVENT_TIME
+    LAST_EVENT_TIME = time.time()
     try:
         body_raw = await request.body()
         decoded_body = body_raw.decode('utf-8')

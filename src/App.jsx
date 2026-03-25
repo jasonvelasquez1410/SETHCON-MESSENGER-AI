@@ -6,6 +6,7 @@ const vapi = new Vapi('012fbe2f-192f-44f3-a1b3-76db83ce299c');
 const App = () => {
     const [view, setView] = useState('demo'); // 'demo' or 'builder'
     const [clientConfig, setClientConfig] = useState(null);
+    const [lastEvent, setLastEvent] = useState(0); // FB Webhook activity
     const [messages, setMessages] = useState([]);
     const [input, setInput] = useState('');
     const [isLoading, setIsLoading] = useState(false);
@@ -74,6 +75,7 @@ const App = () => {
                 const res = await fetch(`/api/config?client=${clientId}`);
                 const theme = await res.json();
                 setClientConfig(theme);
+                if (theme.last_event) setLastEvent(theme.last_event);
                 
                 // Diagnostic check for Page Token (will be empty if not set in Vercel)
                 if (admin === 'secrethub' && !theme.has_page_token) {
@@ -313,8 +315,13 @@ const App = () => {
                 <header style={{ backgroundColor: '#065f46', color: 'white', padding: '15px 30px', fontWeight: 'bold', fontSize: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                         <div>🛡️ SETHCON Admin Hub</div>
-                        <div style={{ fontSize: '11px', backgroundColor: clientConfig?.has_page_token ? '#10b981' : '#ef4444', color: 'white', padding: '2px 8px', borderRadius: '4px' }}>
-                            {clientConfig?.has_page_token ? '● FB Connected' : '○ FB Disconnected'}
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                            <div style={{ fontSize: '11px', backgroundColor: clientConfig?.has_page_token ? '#10b981' : '#ef4444', color: 'white', padding: '2px 8px', borderRadius: '4px' }}>
+                                {clientConfig?.has_page_token ? '● FB Connected' : '○ FB Disconnected'}
+                            </div>
+                            <div style={{ fontSize: '11px', backgroundColor: 'rgba(255,255,255,0.1)', color: 'white', padding: '2px 8px', borderRadius: '4px', border: '1px solid rgba(255,255,255,0.2)' }}>
+                                📡 Status: {lastEvent > 0 ? `Listening (Active ${Math.floor((Date.now()/1000 - lastEvent)/60)}m ago)` : 'Idle/Searching'}
+                            </div>
                         </div>
                     </div>
                     <div style={{ fontSize: '14px', fontWeight: 'normal' }}>Live Control Panel</div>
@@ -355,14 +362,15 @@ const App = () => {
                                         />
                                     )
                                 ) : (
-                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#94a3b8', gap: '10px' }}>
-                                        <div style={{ fontSize: '40px' }}>🎨</div>
-                                        <div style={{ fontSize: '14px', fontWeight: 'bold' }}>No Media Uploaded</div>
-                                        <div style={{ fontSize: '11px' }}>Click "Upload Media" below to finalize your post visual.</div>
-                                    </div>
+                                    <img 
+                                        src={`https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${imageSeed}`} 
+                                        alt="AI Suggestion" 
+                                        style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }} 
+                                        onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=800&auto=format&fit=crop'; }}
+                                    />
                                 )}
                                 <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold', zIndex: 5 }}>
-                                    📺 {customImageUrl ? 'Final Media' : 'Visual Suggestion'}
+                                    {customImageUrl ? '📤 Final Media' : `🤖 Suggested Visual: ${imageKeyword}`}
                                 </div>
                             </div>
                             <div style={{ padding: '20px', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: '1.6', color: '#1e293b' }}>
@@ -379,13 +387,13 @@ const App = () => {
                         <div style={{ marginBottom: '20px', display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
                             <div style={{ flex: 1 }}>
                                 <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', display: 'block' }}>
-                                    🔗 Media URL or Local Upload
+                                    🔗 Custom Media URL (Optional)
                                 </label>
                                 <input 
                                     type="text"
                                     value={customImageUrl}
                                     onChange={(e) => setCustomImageUrl(e.target.value)}
-                                    placeholder="Paste Image/Video URL or use Upload ->"
+                                    placeholder="Paste Image/Video URL to override AI suggestion..."
                                     style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
                                 />
                             </div>
@@ -408,9 +416,12 @@ const App = () => {
                                     onClick={() => document.getElementById('media-upload').click()}
                                     style={{ padding: '10px 15px', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
                                 >
-                                    📤 Upload Media
+                                    📤 Upload Manual Media
                                 </button>
                             </div>
+                            {customImageUrl && (
+                                <button onClick={() => setCustomImageUrl('')} style={{ padding: '10px', color: '#ef4444', border: 'none', background: 'none', cursor: 'pointer', fontSize: '18px' }}>✕</button>
+                            )}
                         </div>
 
 
