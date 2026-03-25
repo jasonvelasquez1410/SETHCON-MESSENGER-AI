@@ -15,7 +15,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V14"  # Deterministic Seeding + Advanced Diagnostics
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V15"  # Static Visuals via Deterministic Hashing
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
@@ -397,8 +397,10 @@ class SuggestPostRequest(BaseModel):
 async def suggest_post(request: SuggestPostRequest):
     """Manually triggers a post suggestion from the Admin Hub."""
     global CURRENT_DRAFT, CURRENT_IMAGE_KEYWORD, CURRENT_IMAGE_PROMPT, CURRENT_IMAGE_SEED
-    import random
-    CURRENT_IMAGE_SEED = random.randint(1, 1000000)
+    import hashlib
+    # Generate stable seed based on date + context (pillar)
+    seed_base = f"{datetime.datetime.now().strftime('%Y%m%d')}_{request.context}"
+    CURRENT_IMAGE_SEED = int(hashlib.md5(seed_base.encode()).hexdigest(), 16) % 1000000
     try:
         context_prompts = {
             "25k_promo": "our ₱25,000 AI Business Agent Flagship promo, which includes 24/7 lead capture and 6 months free maintenance.",
