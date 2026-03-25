@@ -340,15 +340,29 @@ const App = () => {
                                 </div>
                             )}
                             <div style={{ height: '250px', backgroundColor: '#e2e8f0', position: 'relative', overflow: 'hidden' }}>
-                                <img 
-                                    src={customImageUrl || `https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${imageSeed}`} 
-                                    alt="Post Suggestion" 
-                                    style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'opacity 0.5s' }}
-                                    key={customImageUrl || imageKeyword}
-                                    onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=800&auto=format&fit=crop'; }}
-                                />
+                                {customImageUrl ? (
+                                    customImageUrl.match(/\.(mp4|webm|ogg)$/i) || customImageUrl.startsWith('data:video') ? (
+                                        <video 
+                                            src={customImageUrl} 
+                                            controls 
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                        />
+                                    ) : (
+                                        <img 
+                                            src={customImageUrl} 
+                                            alt="Manual Media" 
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                        />
+                                    )
+                                ) : (
+                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: '#94a3b8', gap: '10px' }}>
+                                        <div style={{ fontSize: '40px' }}>🎨</div>
+                                        <div style={{ fontSize: '14px', fontWeight: 'bold' }}>No Media Uploaded</div>
+                                        <div style={{ fontSize: '11px' }}>Click "Upload Media" below to finalize your post visual.</div>
+                                    </div>
+                                )}
                                 <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold', zIndex: 5 }}>
-                                    📷 Suggested Visual: {imageKeyword}
+                                    📺 {customImageUrl ? 'Final Media' : 'Visual Suggestion'}
                                 </div>
                             </div>
                             <div style={{ padding: '20px', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: '1.6', color: '#1e293b' }}>
@@ -361,40 +375,44 @@ const App = () => {
                             </div>
                         </div>
 
-                        {/* CUSTOM IMAGE OVERRIDE */}
-                        <div style={{ marginBottom: '20px' }}>
-                            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', display: 'block' }}>
-                                🖼️ Override Image URL (Optional)
-                            </label>
-                            <input 
-                                type="text"
-                                value={customImageUrl}
-                                onChange={(e) => setCustomImageUrl(e.target.value)}
-                                placeholder="Paste a DALL-E or Google Image link here..."
-                                style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
-                            />
-                            {customImageUrl && (
-                                <img src={customImageUrl} style={{ width: '100%', height: '100px', objectFit: 'contain', marginTop: '10px', borderRadius: '6px', border: '1px dashed #cbd5e1' }} alt="Preview Override" />
-                            )}
-                        </div>
-
-                        {/* DALL-E PROMPT SECTION */}
-                        {imagePrompt && (
-                            <div style={{ backgroundColor: '#f5f3ff', border: '1px solid #ddd6fe', borderRadius: '8px', padding: '15px', marginBottom: '20px' }}>
-                                <div style={{ fontSize: '12px', fontWeight: 'bold', color: '#6d28d9', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                    ✨ DALL-E 3 PROMPT SUGGESTION
-                                </div>
-                                <div style={{ fontSize: '11px', color: '#4c1d95', fontStyle: 'italic', marginBottom: '10px' }}>
-                                    {imagePrompt}
-                                </div>
+                        {/* MEDIA MANAGEMENT */}
+                        <div style={{ marginBottom: '20px', display: 'flex', gap: '10px', alignItems: 'flex-end' }}>
+                            <div style={{ flex: 1 }}>
+                                <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#1e293b', marginBottom: '8px', display: 'block' }}>
+                                    🔗 Media URL or Local Upload
+                                </label>
+                                <input 
+                                    type="text"
+                                    value={customImageUrl}
+                                    onChange={(e) => setCustomImageUrl(e.target.value)}
+                                    placeholder="Paste Image/Video URL or use Upload ->"
+                                    style={{ width: '100%', padding: '10px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '13px' }}
+                                />
+                            </div>
+                            <div style={{ flexShrink: 0 }}>
+                                <input 
+                                    type="file" 
+                                    id="media-upload" 
+                                    accept="image/*,video/*" 
+                                    style={{ display: 'none' }} 
+                                    onChange={(e) => {
+                                        const file = e.target.files[0];
+                                        if (file) {
+                                            const reader = new FileReader();
+                                            reader.onloadend = () => setCustomImageUrl(reader.result);
+                                            reader.readAsDataURL(file);
+                                        }
+                                    }}
+                                />
                                 <button 
-                                    onClick={() => { navigator.clipboard.writeText(imagePrompt); alert("DALL-E Prompt Copied!"); }}
-                                    style={{ padding: '6px 12px', fontSize: '11px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}
+                                    onClick={() => document.getElementById('media-upload').click()}
+                                    style={{ padding: '10px 15px', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
                                 >
-                                    📋 Copy DALL-E Prompt
+                                    📤 Upload Media
                                 </button>
                             </div>
-                        )}
+                        </div>
+
 
                         {/* MARKETING STRATEGY HUB */}
                         <div style={{ marginTop: '5px', padding: '15px', backgroundColor: '#fdfcfe', border: '1px solid #e9d5ff', borderRadius: '12px', marginBottom: '15px' }}>

@@ -10,7 +10,7 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V9.3"  # Persistent Image Seeding
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V10"  # Manual Media Uploads + No Auto-Visuals
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems, 8k resolution, cinematic lighting"
