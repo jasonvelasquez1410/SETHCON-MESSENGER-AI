@@ -264,24 +264,53 @@ async def get_admin_conversations():
         from datetime import datetime
         live_events = globals().get("LIVE_EVENTS", [])
         
-        # Deduplicate: If they are already in threads (Inbox), we don't necessarily need them twice
-        # unless it's a very recent comment. Let's merge them as separate "Comment" type entries.
-        existing_messenger_ids = {t["customer_id"] for t in threads}
-        
-        for evt in live_events:
-            if evt.get("type") in ["comment", "post"] and evt.get("sender_id"):
-                # Even if they messaged, show their recent comment as a trigger
+        # 4. FETCH LIVE FEED COMMENTS (For persistence on Vercel restarts)
+        try:
+            feed_url = f"https://graph.facebook.com/v19.0/me/feed?access_token={fb_page_access_token}&limit=3&fields=id,message,created_time"
+            feed_res = requests.get(feed_url)
+            feed_data = feed_res.json()
+            
+            for post in feed_data.get("data", []):
+                post_id = post["id"]
+                # Fetch comments for this post
+                comments_url = f"https://graph.facebook.com/v19.0/{post_id}/comments?access_token={fb_page_access_token}&fields=id,message,from,created_time"
+                comments_res = requests.get(comments_url)
+                comments_data = comments_res.json()
+                
+                for comment in comments_data.get("data", []):
+                    sender = comment.get("from", {})
+                    # Ignore the page's own comments
+                    if sender.get("id") == my_id:
+                        continue
+                        
+                    # Add as a comment lead
+                    live_events.append({
+                        "id": comment["id"],
+                        "type": "comment",
+                        "sender": sender.get("name", "User"),
+                        "sender_id": sender.get("id"),
+                        "message": comment.get("message", ""),
+                        "timestamp": datetime.fromisoformat(comment["created_time"].replace('Z', '+00:00')).timestamp(),
+                        "verb": "add"
+                    })
+        except Exception as e:
+            print(f"Error fetching live feed comments: {e}")
+
+        # Deduplicate and merge live_events
+        unique_live_ids = {t["customer_id"] for t in threads if t["type"] == "message"}
+        for evt in sorted(live_events, key=lambda x: x["timestamp"], reverse=True):
+            if evt.get("type") == "comment" and evt.get("sender_id"):
                 threads.append({
                     "id": evt["id"],
                     "type": "comment",
                     "customer_name": f"{evt['sender']} (Commenter)",
                     "customer_id": evt["sender_id"],
-                    "last_message": evt["message"] or f"Reacted with {evt.get('reaction_type', 'like')}",
-                    "history": [{"from": "Client", "text": evt["message"] or f"<{evt['type']} engagement>"}],
+                    "last_message": evt["message"],
+                    "history": [{"from": "Client", "text": evt["message"]}],
                     "updated_time": datetime.fromtimestamp(evt["timestamp"]).isoformat(),
-                    "unread": True # Show as unread/new
+                    "unread": True 
                 })
-
+        
         # Sort combined list by most recent time
         threads.sort(key=lambda x: x["updated_time"], reverse=True)
         return {"threads": threads[:100]} # Return top 100 combined leads
