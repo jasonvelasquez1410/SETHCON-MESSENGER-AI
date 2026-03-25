@@ -43,4 +43,8 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 ## 🧠 Memory Log
 
 - **2026-03-24**: Finalized Secret Hub implementation, including the visual post preview and Lead Inbox.
-- **2026-03-25**: Finalized Build V9.3 with Persistent Image Seeding. **Build V10**: Manual Media Uploads added. **Build V11**: Proactive suggestions restored. **Build V12**: Visual seeds locked. **Build V13**: Full Page Connection verified. **Build V14**: Implemented **Deterministic Seeding** (date-based) to solve Vercel's visual rotation issue. Added **Server Diagnostics** to the Admin Hub to help sync Vercel Env Vars with new Page Access Tokens.
+- **2026-03-25**: Finalized Build V9.3 with Persistent Image Seeding. **Build V10-V12**: Manual Media and Visual Locking. **Build V13**: Full Page Connection verified with permanent Page Access Token. **Build V14**: Added Server Diagnostics for live troubleshooting. **Build V15**: Fixed visual rotation via Deterministic Hashing.
+- **2026-03-26**: 
+  - **Build V16**: Successfully implemented **Async Background Tasks** to avoid Vercel 10s timeouts for AI suggestions. 
+  - **Build V17**: Overhauled UI to a **"Text-First" Flow**—Omni writes the copy immediately, and the user chooses whether to add AI visuals or manual uploads. 
+  - **Build V18**: Enabled **Public Comment Replies** in the Hub. Manual replies now trigger both a visible public response on Facebook and a private DM, maximizing marketing reach. Omni is now fully operational across both private and public channels.
