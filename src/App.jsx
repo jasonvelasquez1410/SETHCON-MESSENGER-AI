@@ -559,6 +559,14 @@ const App = () => {
                                             style={{ padding: '6px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
                                         >🚀 Engage (Promo)</button>
                                         
+                                        {thread.type === 'comment' && (
+                                            <button 
+                                                onClick={() => handleManualReply(thread.customer_id, "Send a private direct message thanking them for their comment on our post and offering a consultative demo or quote for SETHCON services.")}
+                                                disabled={replyingTo === thread.customer_id}
+                                                style={{ padding: '6px 12px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                            >📩 Private Reply</button>
+                                        )}
+                                        
                                         <div style={{ flex: 1, minWidth: '150px' }}>
                                             <input 
                                                 id={`instr-${thread.customer_id}`}

@@ -327,34 +327,54 @@ class ManualReplyRequest(BaseModel):
 
 @app.post("/api/admin/manual_reply")
 async def manual_reply(request: ManualReplyRequest):
-    """Commands Omni to reply to a specific client."""
+    """Sends a specific instruction to the AI to reply to a customer."""
     try:
-        # Fetch conversation history for context if possible
-        # Check if it's a comment reply vs message reply
-        is_comment = "_" in request.recipient_id # Facebook comment IDs usually contain an underscore
+        # Load identity
+        configs = load_clients()
+        config = configs.get("default", {})
         
-        prompt = f"You are the SETHCON Omni AI. A client (ID: {request.recipient_id}) has reached out. COMMAND: {request.instruction}. Write a professional, high-converting reply following the Hunter Protocol. Return ONLY the reply text."
+        # Determine if recipient is a comment or a message
+        # Facebook comment IDs usually contain an underscore (e.g. "postid_commentid")
+        is_comment = "_" in request.recipient_id
+        
+        # 1. Generate Contextual AI Reply based on instruction
+        prompt = f"The Admin says: '{request.instruction}'. Based on this instruction, write a professional, consultative response to the customer. Roleplay as the SETHCON Omni-Hunter. Max 2-3 short sentences. No markdown."
         ai_reply = await get_ai_response(prompt)
         
+        import re
+        ai_reply = re.sub(r'<!--.*?-->', '', ai_reply, flags=re.DOTALL).strip()
+        
+        # 2. Send via Facebook Graph API
         if is_comment:
-            # Send as comment reply
-            reply_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/comments"
-            reply_payload = {"message": ai_reply, "access_token": fb_page_access_token}
-            requests.post(reply_url, data=reply_payload)
-            # Also try to DM them if it's a new comment lead
-            pm_url = f"https://graph.facebook.com/v19.0/me/messages?access_token={fb_page_access_token}"
-            pm_payload = {"recipient": {"comment_id": request.recipient_id}, "message": {"text": ai_reply}}
-            requests.post(pm_url, json=pm_payload)
+            # Check if this is a PRIVATE request or PUBLIC
+            # Standard manual reply from Hub currently defaults to Private if it's a comment
+            # to fulfill the "Private Reply" request.
+            reply_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/private_replies"
+            reply_payload = {
+                "message": ai_reply,
+                "access_token": fb_page_access_token
+            }
+            print(f"DEBUG FB: Sending Private Reply to comment {request.recipient_id}")
+            res = requests.post(reply_url, data=reply_payload)
+            
+            # If private reply fails (could be used once), fallback to public comment
+            if res.status_code != 200:
+                print(f"DEBUG FB: Private reply failed ({res.status_code}), falling back to public comment.")
+                public_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/comments"
+                res = requests.post(public_url, data=reply_payload)
         else:
             send_messenger_message(request.recipient_id, ai_reply)
+            res = None # Messenger helper handled it
             
         print(f"DEBUG: AI Reply generated (first 50 chars): {ai_reply[:50]}...")
         
         # Log successful manual reply
         print(f"SUCCESS: Manual reply sent to {request.recipient_id}")
             
-        return {"status": "success", "reply": ai_reply}
+        return {"status": "success", "reply": ai_reply, "fb_response": res.json() if res else "messenger_sent"}
     except Exception as e:
+        import traceback
+        print(traceback.format_exc())
         raise HTTPException(status_code=500, detail=str(e))
 
 class SuggestPostRequest(BaseModel):
