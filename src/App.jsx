@@ -25,6 +25,7 @@ const App = () => {
     const [isPublishing, setIsPublishing] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const [isRefreshing, setIsRefreshing] = useState(false);
+    const [isSaving, setIsSaving] = useState(false);
     const [isDemoMode, setIsDemoMode] = useState(false); // Track if we are in demo mode
 
     // Builder State
@@ -34,7 +35,8 @@ const App = () => {
         name: 'AI Name',
         color: '#2563eb',
         logo: 'CN',
-        knowledge: ''
+        knowledge: '',
+        primary_services: 'AI & IT Solutions'
     });
 
     const messagesEndRef = useRef(null);
@@ -206,6 +208,34 @@ const App = () => {
             }
         } catch (e) { alert("Failed to send reply."); }
         setReplyingTo(null);
+    };
+
+    const handleSaveClient = async () => {
+        setIsSaving(true);
+        try {
+            const res = await fetch('/api/admin/save_client', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    client_id: builderData.id.toLowerCase().replace(/\s+/g, '_'), 
+                    config: {
+                        name: builderData.name,
+                        business_name: builderData.business_name,
+                        primary_services: builderData.primary_services,
+                        brand_color: builderData.color,
+                        logo: builderData.logo,
+                        voice_avatar: "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
+                        vapi_assistant_id: "ce73e028-b7d4-478c-853b-c49221077e58",
+                        custom_knowledge: builderData.knowledge
+                    }
+                })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                alert("Client configuration saved successfully!");
+            }
+        } catch (e) { alert("Failed to save client."); }
+        setIsSaving(false);
     };
 
     const handleSuggestPost = async (context) => {
@@ -513,17 +543,20 @@ const App = () => {
 
                                         <button 
                                             onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting acknowledging their interest")}
-                                            style={{ padding: '6px 12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                            disabled={replyingTo === thread.customer_id}
+                                            style={{ padding: '6px 12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
                                         >🎯 Follow-up</button>
                                         
                                         <button 
                                             onClick={() => handleManualReply(thread.customer_id, "Ask for their business type and specific technical needs to provide a custom quote")}
-                                            style={{ padding: '6px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                            disabled={replyingTo === thread.customer_id}
+                                            style={{ padding: '6px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
                                         >💬 Direct Message</button>
 
                                         <button 
                                             onClick={() => handleManualReply(thread.customer_id, "Explain our AI Business Agent 25k PHP Flagship promo and ask if they want a demo")}
-                                            style={{ padding: '6px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                            disabled={replyingTo === thread.customer_id}
+                                            style={{ padding: '6px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
                                         >🚀 Engage (Promo)</button>
                                         
                                         <div style={{ flex: 1, minWidth: '150px' }}>
@@ -702,6 +735,10 @@ const App = () => {
                         <label style={styles.label}>Logo Details (2 Letters)</label>
                         <input style={styles.inputBuilder} value={builderData.logo} onChange={e => setBuilderData({ ...builderData, logo: e.target.value.toUpperCase() })} maxLength={2} />
                     </div>
+                    <div>
+                        <label style={styles.label}>Primary Services (Short)</label>
+                        <input style={styles.inputBuilder} value={builderData.primary_services} onChange={e => setBuilderData({ ...builderData, primary_services: e.target.value })} placeholder="e.g. Baking & SEO Consulting" />
+                    </div>
                 </div>
 
                 <label style={styles.label}>Business Knowledge (Menu, Hours, FAQ)</label>
@@ -714,10 +751,17 @@ const App = () => {
                         https://sethcon-messenger-ai.vercel.app/?client={builderData.id}
                     </code>
 
-                    <p style={{ fontSize: '14px', marginBottom: '10px' }}><strong>2. Copy this Code into api/index.py:</strong></p>
                     <pre style={{ backgroundColor: '#1e293b', color: '#fff', padding: '20px', borderRadius: '12px', fontSize: '12px', overflowX: 'auto' }}>
                         {generatedJson}
                     </pre>
+                    
+                    <button 
+                        onClick={handleSaveClient}
+                        disabled={isSaving}
+                        style={{ width: '100%', marginTop: '20px', padding: '15px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontSize: '16px', fontWeight: 'bold', cursor: isSaving ? 'not-allowed' : 'pointer' }}
+                    >
+                        {isSaving ? 'Saving...' : '💾 Save to Live Dashboard'}
+                    </button>
                 </div>
                 <div style={{ textAlign: 'center', marginTop: '30px' }}>
                     <a href="/" style={{ color: '#2563eb', textDecoration: 'none', fontWeight: 'bold' }}>← Back to Demo</a>

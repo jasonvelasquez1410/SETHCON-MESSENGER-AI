@@ -316,6 +316,11 @@ async def manual_reply(request: ManualReplyRequest):
         else:
             send_messenger_message(request.recipient_id, ai_reply)
             
+        print(f"DEBUG: AI Reply generated (first 50 chars): {ai_reply[:50]}...")
+        
+        # Log successful manual reply
+        print(f"SUCCESS: Manual reply sent to {request.recipient_id}")
+            
         return {"status": "success", "reply": ai_reply}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
@@ -336,7 +341,9 @@ async def suggest_post(request: SuggestPostRequest):
         
         topic = context_prompts.get(request.context, "SETHCON Technologies' overall expertise in AI, Security, and IT Solutions.")
         
-        prompt = f"Write a professional, high-converting Facebook post for SETHCON Technologies Corp. centered on: {topic}. Include emojis, a call to action, and hashtags. Return ONLY the post text wrapped in <draft> tags, a 2-word keyword in <image_keyword> tags, and a DALL-E prompt in <image_prompt> tags."
+        promo_context = " Focus on the ₱25,000 Flagship incentive which includes 24/7 lead capture and 6 months free maintenance." if request.context == "25k_promo" else ""
+        
+        prompt = f"Write a professional, high-converting Facebook post for SETHCON Technologies Corp. centered on: {topic}.{promo_context} Include emojis, a call to action, and hashtags. Return ONLY the post text wrapped in <draft> tags, a 2-word keyword in <image_keyword> tags, and a DALL-E prompt in <image_prompt> tags."
         
         ai_response = await get_ai_response(prompt)
         
@@ -355,6 +362,23 @@ async def suggest_post(request: SuggestPostRequest):
             if ip_match: globals()["CURRENT_IMAGE_PROMPT"] = ip_match.group(1).strip()
 
         return {"status": "success", "response": ai_response}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class SaveClientRequest(BaseModel):
+    client_id: str
+    config: dict
+
+@app.post("/api/admin/save_client")
+async def save_client(request: SaveClientRequest):
+    """Saves/updates a specific client configuration in clients.json."""
+    try:
+        current_configs = load_clients()
+        current_configs[request.client_id] = request.config
+        if save_clients(current_configs):
+            return {"status": "success", "message": f"Configuration for {request.client_id} saved successfully."}
+        else:
+            raise HTTPException(status_code=500, detail="Failed to save configuration.")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
