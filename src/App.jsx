@@ -151,6 +151,7 @@ const App = () => {
                 const res = await fetch('/api/admin/conversations');
                 const data = await res.json();
                 setConversations(data.threads || []);
+                if (data.debug_info) window.omniDebug = data.debug_info;
             } catch (e) { }
             if (manual) setIsRefreshing(false);
         };
@@ -530,6 +531,11 @@ const App = () => {
                                                 <li>Your <strong>Facebook Page Token</strong> might be expired.</li>
                                                 <li>Ensure the Page Token has <code>pages_messaging</code> permission.</li>
                                             </ul>
+                                            {window.omniDebug && (
+                                                <div style={{ marginTop: '10px', padding: '8px', backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #fed7aa', fontSize: '11px' }}>
+                                                    <strong>🔧 Technical Info:</strong> Token Set: {window.omniDebug.token_set ? '✅' : '❌'} | Page ID: {window.omniDebug.page_id_used || 'None'}
+                                                </div>
+                                            )}
                                         </div>
                                     )}
 

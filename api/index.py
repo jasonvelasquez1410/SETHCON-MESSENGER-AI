@@ -10,12 +10,16 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V13"  # FULL PAGE CONNECTION - Omni is Alive
+import datetime
+def get_daily_seed():
+    # Returns a stable seed based on the current date (YYYYMMDD)
+    return int(datetime.datetime.now().strftime("%Y%m%d"))
+
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V14"  # Deterministic Seeding + Advanced Diagnostics
 CURRENT_DRAFT = None
-LAST_EVENT_TIME = 0 # NEW: Track when we last heard from FB
 CURRENT_IMAGE_KEYWORD = "technology" 
-CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems, 8k resolution, cinematic lighting"
-CURRENT_IMAGE_SEED = 12345 # NEW: Stable seed for visual
+CURRENT_IMAGE_PROMPT = ""
+CURRENT_IMAGE_SEED = get_daily_seed()
 MAX_LIVE_EVENTS = 50
 MESSENGER_HISTORY = {}
 # -----------------------------
@@ -184,6 +188,10 @@ async def get_live_events():
 @app.get("/api/draft")
 def get_draft(background_tasks: BackgroundTasks):
     global CURRENT_DRAFT, CURRENT_IMAGE_SEED
+    # Ensure seed is always stable for the day if not explicitly set
+    if CURRENT_IMAGE_SEED == 12345 or CURRENT_IMAGE_SEED == 0:
+        CURRENT_IMAGE_SEED = get_daily_seed()
+        
     if CURRENT_DRAFT is None:
         # Proactively trigger a suggestion in background if none exists
         background_tasks.add_task(suggest_post, SuggestPostRequest(context="25k_promo"))
@@ -318,13 +326,13 @@ async def get_admin_conversations():
         
         # Sort combined list by most recent time
         threads.sort(key=lambda x: x["updated_time"], reverse=True)
-        return {"threads": threads[:100]} # Return top 100 combined leads
+        print(f"DEBUG: Returning {len(threads)} final lead threads.")
+        return {"threads": threads[:100], "debug_info": {"token_set": bool(fb_page_access_token), "page_id_used": my_id}}
     except Exception as e:
         import traceback
         error_msg = f"{str(e)}\n{traceback.format_exc()}"
         print(f"Error fetching conversations: {error_msg}")
-        # For temporary debugging on Vercel, return the error
-        return {"threads": [], "debug_error": str(e)}
+        return {"threads": [], "debug_error": str(e), "debug_info": {"token_set": bool(fb_page_access_token)}}
 
 class ManualReplyRequest(BaseModel):
     recipient_id: str
