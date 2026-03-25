@@ -330,7 +330,7 @@ const App = () => {
                         <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px' }}>
                             <div style={{ height: '250px', backgroundColor: '#e2e8f0', position: 'relative', overflow: 'hidden' }}>
                                 <img 
-                                    src={customImageUrl || `https://loremflickr.com/800/600/${imageKeyword || 'technology'}`} 
+                                    src={customImageUrl || `https://loremflickr.com/800/600/${imageKeyword || 'technology'}?lock=${draftContent?.length || 0}`} 
                                     alt="Post Suggestion" 
                                     style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'opacity 0.5s' }}
                                     key={customImageUrl || imageKeyword}
