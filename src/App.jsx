@@ -249,7 +249,8 @@ const App = () => {
 
     const handleSuggestPost = async (context) => {
         setIsLoading(true);
-        setDraftContent(null); // Clear old to show spinner
+        setDraftContent(null);
+        setImageSeed(0); // Hide image placeholder
         setSelectedPillar(context);
         try {
             await fetch('/api/admin/suggest_post', {
@@ -257,10 +258,24 @@ const App = () => {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ context })
             });
-            // Polling will pick up the new draft
         } catch (e) { 
             console.error("Suggestion error:", e);
             setIsLoading(false);
+        }
+    };
+
+    const handleGenerateImage = async () => {
+        if (!selectedPillar) return;
+        setImageSeed(-1); // Special "loading image" state
+        try {
+            await fetch('/api/admin/generate_image', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ context: selectedPillar })
+            });
+        } catch (e) { 
+            console.error("Image generation error:", e);
+            setImageSeed(0);
         }
     };
 
@@ -334,51 +349,69 @@ const App = () => {
                         </h2>
                         
                         {/* THE VISUAL PREVIEW BOX */}
+                        {/* THE VISUAL PREVIEW BOX */}
                         <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px', position: 'relative' }}>
-                            {isLoading && (
-                                <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(255,255,255,0.8)', zIndex: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '15px' }}>
-                                    <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite' }}></div>
-                                    <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#1e293b' }}>Omni is Thinking...</div>
-                                    <div style={{ fontSize: '11px', color: '#64748b' }}>Applying Marketing Strategy: <span style={{ color: '#3b82f6', fontWeight: 'bold' }}>{selectedPillar?.replace('_', ' ').toUpperCase()}</span></div>
-                                </div>
-                            )}
-                            <div style={{ height: '250px', backgroundColor: '#e2e8f0', position: 'relative', overflow: 'hidden' }}>
-                                {customImageUrl ? (
-                                    customImageUrl.match(/\.(mp4|webm|ogg)$/i) || customImageUrl.startsWith('data:video') ? (
-                                        <video 
-                                            src={customImageUrl} 
-                                            controls 
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
-                                        />
-                                    ) : (
-                                        <img 
-                                            src={customImageUrl} 
-                                            alt="Manual Media" 
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
-                                        />
-                                    )
+                            {/* TEXT DRAFT (Shows first) */}
+                            <div style={{ padding: '20px', whiteSpace: 'pre-wrap', fontSize: '15px', lineHeight: '1.6', color: '#1e293b', borderBottom: '1px solid #f1f5f9' }}>
+                                {draftContent ? (
+                                    draftContent
                                 ) : (
-                                    imageSeed && (
-                                        <img 
-                                            src={`https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${imageSeed}`} 
-                                            alt="AI Suggestion" 
-                                            style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.8 }} 
-                                            onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=800&auto=format&fit=crop'; }}
-                                        />
-                                    )
-                                )}
-                                <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold', zIndex: 5 }}>
-                                    {customImageUrl ? '📤 Final Media' : `🤖 Suggested Visual: ${imageKeyword}`}
-                                </div>
-                            </div>
-                            <div style={{ padding: '20px', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: '1.6', color: '#1e293b' }}>
-                                {draftContent || (
                                     <div style={{ textAlign: 'center', padding: '20px' }}>
                                         <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '30px', height: '30px', animation: 'spin 1s linear infinite', margin: '0 auto 10px auto' }}></div>
-                                        <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Omni is preparing your high-converting daily suggestion...</span>
+                                        <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Omni is writing your technical marketing copy...</span>
                                     </div>
                                 )}
                             </div>
+
+                            {/* OPTIONAL IMAGE PREVIEW */}
+                            {(imageSeed > 0 || customImageUrl) && (
+                                <div style={{ height: '250px', backgroundColor: '#e2e8f0', position: 'relative', overflow: 'hidden' }}>
+                                    {customImageUrl ? (
+                                        customImageUrl.match(/\.(mp4|webm|ogg)$/i) || customImageUrl.startsWith('data:video') ? (
+                                            <video src={customImageUrl} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                        ) : (
+                                            <img src={customImageUrl} alt="Manual Media" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                                        )
+                                    ) : (
+                                        <img 
+                                            src={`https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${imageSeed}`} 
+                                            alt="AI Suggestion" 
+                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }} 
+                                        />
+                                    )}
+                                    <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
+                                        {customImageUrl ? '📤 Final Media' : `🤖 Suggested Visual: ${imageKeyword}`}
+                                    </div>
+                                </div>
+                            )}
+
+                            {imageSeed === -1 && (
+                                <div style={{ height: '200px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f5f9' }}>
+                                    <div className="spinner" style={{ border: '3px solid #cbd5e1', borderTop: '3px solid #3b82f6', borderRadius: '50%', width: '24px', height: '24px', animation: 'spin 1s linear infinite', marginBottom: '10px' }}></div>
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>Omni is selecting the perfect AI visual...</span>
+                                </div>
+                            )}
+
+                            {/* VISUAL SELECTION HUB (Shows after text is ready) */}
+                            {draftContent && !customImageUrl && imageSeed === 0 && (
+                                <div style={{ padding: '20px', backgroundColor: '#f0f9ff', textAlign: 'center', borderTop: '1px solid #bae6fd' }}>
+                                    <p style={{ fontSize: '13px', color: '#0369a1', marginBottom: '15px', fontWeight: 'bold' }}>✨ Post text is ready! Would you like to add a visual?</p>
+                                    <div style={{ display: 'flex', gap: '10px', justifyContent: 'center' }}>
+                                        <button 
+                                            onClick={handleGenerateImage}
+                                            style={{ padding: '10px 15px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
+                                        >
+                                            🤖 Add AI Generated Image
+                                        </button>
+                                        <button 
+                                            onClick={() => document.getElementById('media-upload').click()}
+                                            style={{ padding: '10px 15px', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '6px', fontSize: '13px', fontWeight: 'bold', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '5px' }}
+                                        >
+                                            📤 Upload Manual Media
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         {/* MEDIA MANAGEMENT */}

@@ -15,7 +15,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V16"  # Async Optimization + Speed Boost
+BUILD_ID = "SETHCON_MOCKUP_FACTORY_V18"  # Text-First Flow + Public Comment Replies
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
@@ -359,22 +359,19 @@ async def manual_reply(request: ManualReplyRequest):
         
         # 2. Send via Facebook Graph API
         if is_comment:
-            # Check if this is a PRIVATE request or PUBLIC
-            # Standard manual reply from Hub currently defaults to Private if it's a comment
-            # to fulfill the "Private Reply" request.
-            reply_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/private_replies"
-            reply_payload = {
+            # PUBLIC REPLY FIRST (So Kristine and others see it on the page)
+            public_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/comments"
+            public_payload = {
                 "message": ai_reply,
                 "access_token": fb_page_access_token
             }
-            print(f"DEBUG FB: Sending Private Reply to comment {request.recipient_id}")
-            res = requests.post(reply_url, data=reply_payload)
+            print(f"DEBUG FB: Sending Public Reply to comment {request.recipient_id}")
+            res = requests.post(public_url, data=public_payload)
             
-            # If private reply fails (could be used once), fallback to public comment
-            if res.status_code != 200:
-                print(f"DEBUG FB: Private reply failed ({res.status_code}), falling back to public comment.")
-                public_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/comments"
-                res = requests.post(public_url, data=reply_payload)
+            # PRIVATE REPLY SECOND (DM follow-up)
+            private_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/private_replies"
+            print(f"DEBUG FB: Sending Private Reply for comment {request.recipient_id}")
+            requests.post(private_url, data=public_payload)
         else:
             send_messenger_message(request.recipient_id, ai_reply)
             res = None # Messenger helper handled it
@@ -395,53 +392,51 @@ class SuggestPostRequest(BaseModel):
 
 @app.post("/api/admin/suggest_post")
 async def suggest_post_trigger(request: SuggestPostRequest, background_tasks: BackgroundTasks):
-    """Triggers post generation in the background to avoid Vercel timeouts."""
+    """Triggers only TEXT generation in the background for speed."""
     globals()["CURRENT_DRAFT"] = None
-    background_tasks.add_task(generate_post_background, request.context)
+    globals()["CURRENT_IMAGE_SEED"] = 0 # Clear seed to indicate no image yet
+    background_tasks.add_task(generate_text_background, request.context)
     return {"status": "generating"}
 
-async def generate_post_background(context: str):
-    """The actual AI heavy lifting moved to a background process."""
-    global CURRENT_DRAFT, CURRENT_IMAGE_KEYWORD, CURRENT_IMAGE_PROMPT, CURRENT_IMAGE_SEED
-    import hashlib
-    # Generate stable seed based on date + context (pillar)
-    seed_base = f"{datetime.datetime.now().strftime('%Y%m%d')}_{context}"
-    CURRENT_IMAGE_SEED = int(hashlib.md5(seed_base.encode()).hexdigest(), 16) % 1000000
-    
+@app.post("/api/admin/generate_image")
+async def trigger_image_generation(request: SuggestPostRequest, background_tasks: BackgroundTasks):
+    """Triggers only IMAGE generation in the background."""
+    background_tasks.add_task(generate_image_background, request.context)
+    return {"status": "generating_image"}
+
+async def generate_text_background(context: str):
+    """Generates only the marketing text."""
+    global CURRENT_DRAFT
     try:
         context_prompts = {
-            "25k_promo": "our ₱25,000 AI Business Agent Flagship promo, which includes 24/7 lead capture and 6 months free maintenance.",
-            "security": "SETHCON's Advanced Security Systems, including Smart CCTV and Biometric Access Control.",
-            "it_solutions": "our professional IT Solutions: Server Management, Network Infrastructure, and Odoo/ERP Consulting.",
-            "cabling": "our professional Structured Cabling and Data Center fit-out services for new constructions.",
-            "hr_services": "SETHCON's Human Resources Services: Professional Recruitment, Staffing, and HR Management Solutions.",
-            "trending": "current IT trends like AI automation and secure cloud networking."
+            "25k_promo": "our ₱25,000 AI Business Agent Flagship promo...",
+            "security": "SETHCON's Advanced Security Systems...",
+            "it_solutions": "our professional IT Solutions...",
+            "cabling": "our professional Structured Cabling...",
+            "hr_services": "SETHCON's Human Resources Services...",
+            "trending": "current IT trends..."
         }
-        
-        topic = context_prompts.get(context, "SETHCON Technologies' overall expertise in AI, Security, and IT Solutions.")
-        promo_context = " Focus on the ₱25,000 Flagship incentive which includes 24/7 lead capture and 6 months free maintenance." if context == "25k_promo" else ""
-        
-        prompt = f"Write a professional, high-converting Facebook post for SETHCON Technologies Corp. centered on: {topic}.{promo_context} Include emojis, a call to action, and hashtags. Return ONLY the post text wrapped in <draft> tags, a 2-word keyword in <image_keyword> tags, and a DALL-E prompt in <image_prompt> tags."
-        
+        topic = context_prompts.get(context, "SETHCON's expertise.")
+        prompt = f"Write a professional Facebook post for SETHCON about: {topic}. Return ONLY the post text wrapped in <draft> tags. DO NOT generate image tags yet."
         ai_response = await get_ai_response(prompt)
-        
-        # Extract tags
         import re
-        if "<draft>" in ai_response.lower():
-            draft_match = re.search(r'<draft>(.*?)</draft>', ai_response, re.DOTALL | re.IGNORECASE)
-            if draft_match: globals()["CURRENT_DRAFT"] = draft_match.group(1).strip()
-        
-        if "<image_keyword>" in ai_response.lower():
-            kw_match = re.search(r'<image_keyword>(.*?)</image_keyword>', ai_response, re.DOTALL | re.IGNORECASE)
-            if kw_match: globals()["CURRENT_IMAGE_KEYWORD"] = kw_match.group(1).strip()
-            
-        if "<image_prompt>" in ai_response.lower():
-            ip_match = re.search(r'<image_prompt>(.*?)</image_prompt>', ai_response, re.DOTALL | re.IGNORECASE)
-            if ip_match: globals()["CURRENT_IMAGE_PROMPT"] = ip_match.group(1).strip()
+        draft_match = re.search(r'<draft>(.*?)</draft>', ai_response, re.DOTALL | re.IGNORECASE)
+        if draft_match: globals()["CURRENT_DRAFT"] = draft_match.group(1).strip()
+    except Exception as e: print(f"Error generating text: {e}")
 
-        print(f"DEBUG: Background generation complete for {context}")
-    except Exception as e:
-        print(f"ERROR in background post generation: {e}")
+async def generate_image_background(context: str):
+    """Generates the image keyword and deterministic seed."""
+    global CURRENT_IMAGE_KEYWORD, CURRENT_IMAGE_PROMPT, CURRENT_IMAGE_SEED
+    import hashlib
+    seed_base = f"{datetime.datetime.now().strftime('%Y%m%d')}_{context}"
+    CURRENT_IMAGE_SEED = int(hashlib.md5(seed_base.encode()).hexdigest(), 16) % 1000000
+    try:
+        prompt = f"Based on the marketing topic '{context}', provide a 2-word keyword in <image_keyword> tags for a tech image."
+        ai_response = await get_ai_response(prompt)
+        import re
+        kw_match = re.search(r'<image_keyword>(.*?)</image_keyword>', ai_response, re.DOTALL | re.IGNORECASE)
+        if kw_match: globals()["CURRENT_IMAGE_KEYWORD"] = kw_match.group(1).strip()
+    except Exception as e: print(f"Error generating image data: {e}")
 
 class SaveClientRequest(BaseModel):
     client_id: str
