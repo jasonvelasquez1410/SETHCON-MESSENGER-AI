@@ -113,6 +113,10 @@ const App = () => {
                 const res = await fetch('/api/draft');
                 const data = await res.json();
                 setDraftContent(data.draft);
+                // If backend says 'generating', it means a background task was started
+                if (data.status === 'generating') {
+                    console.log("Omni is auto-generating today's suggestion...");
+                }
             } catch (e) { }
         };
         const fetchEvents = async () => {
@@ -317,7 +321,9 @@ const App = () => {
                     <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column' }}>
                         <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '20px', color: '#064e3b', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <span>📝 Final Post Preview</span>
-                            <span style={{ fontSize: '12px', backgroundColor: '#dcfce7', color: '#166534', padding: '4px 8px', borderRadius: '99px', fontWeight: 'normal' }}>Ready to Publish</span>
+                            <span style={{ fontSize: '12px', backgroundColor: draftContent ? '#dcfce7' : '#fef3c7', color: draftContent ? '#166534' : '#92400e', padding: '4px 8px', borderRadius: '99px', fontWeight: 'normal' }}>
+                                {draftContent ? 'Ready to Publish' : 'Omni Drafting...'}
+                            </span>
                         </h2>
                         
                         {/* THE VISUAL PREVIEW BOX */}
@@ -334,7 +340,12 @@ const App = () => {
                                 </div>
                             </div>
                             <div style={{ padding: '20px', whiteSpace: 'pre-wrap', fontSize: '14px', lineHeight: '1.6', color: '#1e293b' }}>
-                                {draftContent || <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Waiting for Omni to generate a draft... ask in the chat!</span>}
+                                {draftContent || (
+                                    <div style={{ textAlign: 'center', padding: '20px' }}>
+                                        <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '30px', height: '30px', animation: 'spin 1s linear infinite', margin: '0 auto 10px auto' }}></div>
+                                        <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Omni is preparing your high-converting daily suggestion...</span>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -373,23 +384,19 @@ const App = () => {
                             </div>
                         )}
 
-                        <div style={{ display: 'flex', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
-                            <button 
-                                onClick={() => handleSuggestPost('25k_promo')}
-                                style={{ flex: 1, padding: '10px', backgroundColor: '#eff6ff', color: '#1e40af', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                            >🎯 25k Promo</button>
-                            <button 
-                                onClick={() => handleSuggestPost('security')}
-                                style={{ flex: 1, padding: '10px', backgroundColor: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                            >🛡️ Security</button>
-                            <button 
-                                onClick={() => handleSuggestPost('trending')}
-                                style={{ flex: 1, padding: '10px', backgroundColor: '#fdf2f8', color: '#9d174d', border: '1px solid #fbcfe8', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                            >🔥 Trending</button>
-                             <button 
-                                onClick={() => handleSuggestPost('cabling')}
-                                style={{ flex: 1, padding: '10px', backgroundColor: '#fff7ed', color: '#9a3412', border: '1px solid #ffedd5', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                            >🏗️ Cabling</button>
+                        {/* MARKETING STRATEGY HUB */}
+                        <div style={{ marginTop: '5px', padding: '15px', backgroundColor: '#fdfcfe', border: '1px solid #e9d5ff', borderRadius: '12px', marginBottom: '15px' }}>
+                            <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#7e22ce', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                                🎯 MARKETING STRATEGY HUB (Select Pillar)
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                                <button onClick={() => handleSuggestPost('25k_promo')} style={styles.pillarBtn}>🤖 AI & Tech</button>
+                                <button onClick={() => handleSuggestPost('security')} style={styles.pillarBtn}>🛡️ Security</button>
+                                <button onClick={() => handleSuggestPost('it_solutions')} style={styles.pillarBtn}>🔌 IT Solutions</button>
+                                <button onClick={() => handleSuggestPost('cabling')} style={styles.pillarBtn}>🏗️ Cabling</button>
+                                <button onClick={() => handleSuggestPost('hr_services')} style={styles.pillarBtn}>👔 HR Services</button>
+                                <button onClick={() => handleSuggestPost('trending')} style={styles.pillarBtn}>🔥 Trending</button>
+                            </div>
                         </div>
                         
                         <div style={{ marginTop: '20px' }}>
@@ -878,6 +885,10 @@ const App = () => {
                     from { transform: translateX(-20px); opacity: 0; }
                     to { transform: translateX(0); opacity: 1; }
                 }
+                @keyframes spin {
+                    0% { transform: rotate(0deg); }
+                    100% { transform: rotate(360deg); }
+                }
             `}</style>
         </div>
     );
@@ -919,7 +930,8 @@ const styles = {
     callButton: { width: '100%', padding: '12px', borderRadius: '12px', border: 'none', color: '#fff', fontWeight: 'bold', fontSize: '12px', cursor: 'pointer', transition: 'transform 0.1s' },
     errorText: { fontSize: '9px', color: '#ef4444', marginTop: '8px' },
     label: { display: 'block', fontSize: '12px', fontWeight: 'bold', color: '#475569', marginBottom: '8px' },
-    inputBuilder: { width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '14px', outline: 'none', boxSizing: 'border-box' }
+    inputBuilder: { width: '100%', padding: '10px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '14px', outline: 'none', boxSizing: 'border-box' },
+    pillarBtn: { padding: '8px', backgroundColor: 'white', color: '#7e22ce', border: '1px solid #e9d5ff', borderRadius: '6px', fontSize: '10px', fontWeight: 'bold', cursor: 'pointer', transition: 'all 0.2s', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }
 };
 
 export default App;

@@ -180,8 +180,15 @@ async def get_live_events():
 
 # --- WEB ADMIN DRAFT APIS ---
 @app.get("/api/draft")
-async def get_draft():
-    return {"draft": globals().get("CURRENT_DRAFT")}
+async def get_draft(background_tasks: BackgroundTasks):
+    """Returns the current draft, or triggers a default one if None."""
+    draft = globals().get("CURRENT_DRAFT")
+    if not draft:
+        # Trigger an automated 'Daily Suggestion' in the background if none exists
+        # We default to the 25k_promo as it's the flagship
+        background_tasks.add_task(suggest_post, SuggestPostRequest(context="25k_promo"))
+        return {"draft": None, "status": "generating"}
+    return {"draft": draft, "status": "ready"}
 
 @app.get("/api/draft/image_keyword")
 async def get_image_keyword():
@@ -385,8 +392,10 @@ async def suggest_post(request: SuggestPostRequest):
         context_prompts = {
             "25k_promo": "our ₱25,000 AI Business Agent Flagship promo, which includes 24/7 lead capture and 6 months free maintenance.",
             "security": "SETHCON's Advanced Security Systems, including Smart CCTV and Biometric Access Control.",
-            "trending": "current IT trends like AI automation and secure cloud networking.",
-            "cabling": "our professional Structured Cabling and Data Center fit-out services for new constructions."
+            "it_solutions": "our professional IT Solutions: Server Management, Network Infrastructure, and Odoo/ERP Consulting.",
+            "cabling": "our professional Structured Cabling and Data Center fit-out services for new constructions.",
+            "hr_services": "SETHCON's Human Resources Services: Professional Recruitment, Staffing, and HR Management Solutions.",
+            "trending": "current IT trends like AI automation and secure cloud networking."
         }
         
         topic = context_prompts.get(request.context, "SETHCON Technologies' overall expertise in AI, Security, and IT Solutions.")
