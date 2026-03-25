@@ -1,0 +1,22 @@
+{
+    "default": {
+        "name": "SETHCON",
+        "business_name": "SETHCON Technologies",
+        "primary_services": "AI Employees, Business Automation, Security Systems, IT Solutions.",
+        "brand_color": "#2563eb",
+        "logo": "SC",
+        "voice_avatar": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
+        "vapi_assistant_id": "ce73e028-b7d4-478c-853b-ce016f4ecd452",
+        "custom_knowledge": "SETHCON specializes in 24/7 lead capture and operation automation. We provide advanced digital staffing solutions to automate business workflows.\nMISSION: To automate business operations and secure assets through advanced AI and IT solutions.\n\nCORE SERVICES & TAILORED BENEFITS:\n- AI BUSINESS AGENTS: 24/7 digital employees for Booking, CRM, Inventory, and Lead Capture.\n- DEEP INTEGRATION: Directly bridges with CRMs, Calendars (Google/Outlook), POS, and Inventory Databases. Architected by our Principal Developer Architect.\n- AI & HUMAN TEAMWORK: Clear protocols for human agent handoff and escalation to human supervisors. Staff can jump into live chats for complex issues at any time.\n- STAFF EFFICIENCY: Augments Level 1 tasks (FAQs, scheduling, data entry), allowing staff to focus on high-value client interactions.\n- SECURITY & COMPLIANCE: Prioritized security with Private Cloud/Network Deployment. Compliant with professional international standards.\n\nPRICING & INVESTMENT:\n- Standard FAQ/Lead Capture Agent: Starts at around ₱25,000.\n- Integrated \"AI Business Agents\" (Booking, CRM, Inventory): Typically ₱50,000 to ₱70,000+. (PHP)\n\nINDUSTRY USE CASES:\n- MEDICAL & HEALTH: Automated Appointments, Patient Follow-ups, Health FAQs.\n- LAW FIRMS & CONSULTANCIES: Client Intake & Screening, Consultation Booking, Project Updates.\n- RESTAURANTS & FOOD SERVICES: Table Reservations, Menu & Ordering FAQs, Special Offer Alerts.\n- RETAIL & E-COMMERCE: Product FAQs, Order Tracking, Inventory Status."
+    },
+    "sethcon": {
+        "name": "SETHCON",
+        "business_name": "SETHCON Technologies",
+        "primary_services": "AI Employees, Business Automation, Security Systems, IT Solutions.",
+        "brand_color": "#2563eb",
+        "logo": "SC",
+        "voice_avatar": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
+        "vapi_assistant_id": "ce73e028-b7d4-478c-853b-ce016f4ecd452",
+        "custom_knowledge": "SETHCON provides 24/7 AI Business Agents for Lead Capture, Booking, and CRM automation. We offer deep integration with POS/Calendars, clear AI-Human handoff protocols, and prioritized private cloud security. Pricing: ₱25k - ₱70k+."
+    }
+}

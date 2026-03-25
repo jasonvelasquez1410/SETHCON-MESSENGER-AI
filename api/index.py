@@ -17,49 +17,43 @@ CURRENT_IMAGE_PROMPT = "A professional high-tech office with AI security systems
 MAX_LIVE_EVENTS = 50
 MESSENGER_HISTORY = {}
 # -----------------------------
-# Add new clients here to instantly create their branded demo links!
-CLIENT_CONFIGS = {
-    "default": {
-        "name": "SETHCON",
-        "business_name": "SETHCON Technologies",
-        "primary_services": "AI Employees, Business Automation, Security Systems, IT Solutions.",
-        "brand_color": "#2563eb",
-        "logo": "SC",
-        "voice_avatar": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
-        "vapi_assistant_id": "ce73e028-b7d4-478c-853b-ce016f4ecd452",
-        "custom_knowledge": """
-SETHCON specializes in 24/7 lead capture and operation automation. We provide advanced digital staffing solutions to automate business workflows.
-MISSION: To automate business operations and secure assets through advanced AI and IT solutions.
+import json
 
-CORE SERVICES & TAILORED BENEFITS:
-- AI BUSINESS AGENTS: 24/7 digital employees for Booking, CRM, Inventory, and Lead Capture.
-- DEEP INTEGRATION: Directly bridges with CRMs, Calendars (Google/Outlook), POS, and Inventory Databases. Architected by our Principal Developer Architect.
-- AI & HUMAN TEAMWORK: Clear protocols for human agent handoff and escalation to human supervisors. Staff can jump into live chats for complex issues at any time.
-- STAFF EFFICIENCY: Augments Level 1 tasks (FAQs, scheduling, data entry), allowing staff to focus on high-value client interactions.
-- SECURITY & COMPLIANCE: Prioritized security with Private Cloud/Network Deployment. Compliant with professional international standards.
+# -----------------------------
+# Dynamic Client Configuration
+# -----------------------------
+CLIENTS_FILE = os.path.join(os.path.dirname(__file__), "clients.json")
 
-PRICING & INVESTMENT:
-- Standard FAQ/Lead Capture Agent: Starts at around ₱25,000.
-- Integrated "AI Business Agents" (Booking, CRM, Inventory): Typically ₱50,000 to ₱70,000+. (PHP)
+def load_clients():
+    """Loads client configurations from clients.json."""
+    try:
+        with open(CLIENTS_FILE, "r") as f:
+            return json.load(f)
+    except Exception as e:
+        print(f"Error loading {CLIENTS_FILE}: {e}")
+        # Return a absolute bare minimum fallback
+        return {
+            "default": {
+                "name": "SETHCON",
+                "business_name": "SETHCON Technologies",
+                "primary_services": "AI & IT Solutions",
+                "brand_color": "#2563eb",
+                "logo": "SC",
+                "voice_avatar": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
+                "vapi_assistant_id": "",
+                "custom_knowledge": "SETHCON provides AI and IT solutions."
+            }
+        }
 
-INDUSTRY USE CASES:
-- MEDICAL & HEALTH: Automated Appointments, Patient Follow-ups, Health FAQs.
-- LAW FIRMS & CONSULTANCIES: Client Intake & Screening, Consultation Booking, Project Updates.
-- RESTAURANTS & FOOD SERVICES: Table Reservations, Menu & Ordering FAQs, Special Offer Alerts.
-- RETAIL & E-COMMERCE: Product FAQs, Order Tracking, Inventory Status.
-"""
-    },
-    "sethcon": {
-        "name": "SETHCON",
-        "business_name": "SETHCON Technologies",
-        "primary_services": "AI Employees, Business Automation, Security Systems, IT Solutions.",
-        "brand_color": "#2563eb",
-        "logo": "SC",
-        "voice_avatar": "https://images.unsplash.com/photo-1573497019940-1c28c88b4f3e?auto=format&fit=crop&q=80&w=300&h=400",
-        "vapi_assistant_id": "ce73e028-b7d4-478c-853b-ce016f4ecd452",
-        "custom_knowledge": "SETHCON provides 24/7 AI Business Agents for Lead Capture, Booking, and CRM automation. We offer deep integration with POS/Calendars, clear AI-Human handoff protocols, and prioritized private cloud security. Pricing: ₱25k - ₱70k+."
-    }
-}
+def save_clients(configs):
+    """Saves client configurations to clients.json."""
+    try:
+        with open(CLIENTS_FILE, "w") as f:
+            json.dump(configs, f, indent=4)
+        return True
+    except Exception as e:
+        print(f"Error saving {CLIENTS_FILE}: {e}")
+        return False
 
 def get_system_prompt(client_id: str = "default"):
     """Generates a dynamic system prompt based on the client ID."""
@@ -167,7 +161,8 @@ def log_lead_to_sheets(payload: dict):
 @app.get("/api/config")
 async def get_config(client: str = "default"):
     """Returns the full theme and identity data for the frontend."""
-    config = CLIENT_CONFIGS.get(client, CLIENT_CONFIGS["default"])
+    configs = load_clients()
+    config = configs.get(client, configs.get("default", {}))
     if client == "admin":
         config = {
             "name": "SETHCON Admin",
@@ -303,12 +298,63 @@ async def manual_reply(request: ManualReplyRequest):
     """Commands Omni to reply to a specific client."""
     try:
         # Fetch conversation history for context if possible
-        # For now, let's just generate a response based on the instruction
-        prompt = f"You are the SETHCON Omni AI. A client (ID: {request.recipient_id}) has sent us a message. COMMAND: {request.instruction}. Write a professional, high-converting reply following the Hunter Protocol. Return ONLY the reply text."
+        # Check if it's a comment reply vs message reply
+        is_comment = "_" in request.recipient_id # Facebook comment IDs usually contain an underscore
+        
+        prompt = f"You are the SETHCON Omni AI. A client (ID: {request.recipient_id}) has reached out. COMMAND: {request.instruction}. Write a professional, high-converting reply following the Hunter Protocol. Return ONLY the reply text."
         ai_reply = await get_ai_response(prompt)
         
-        send_messenger_message(request.recipient_id, ai_reply)
+        if is_comment:
+            # Send as comment reply
+            reply_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/comments"
+            reply_payload = {"message": ai_reply, "access_token": fb_page_access_token}
+            requests.post(reply_url, data=reply_payload)
+            # Also try to DM them if it's a new comment lead
+            pm_url = f"https://graph.facebook.com/v19.0/me/messages?access_token={fb_page_access_token}"
+            pm_payload = {"recipient": {"comment_id": request.recipient_id}, "message": {"text": ai_reply}}
+            requests.post(pm_url, json=pm_payload)
+        else:
+            send_messenger_message(request.recipient_id, ai_reply)
+            
         return {"status": "success", "reply": ai_reply}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+class SuggestPostRequest(BaseModel):
+    context: str = "general"
+
+@app.post("/api/admin/suggest_post")
+async def suggest_post(request: SuggestPostRequest):
+    """Manually triggers a post suggestion from the Admin Hub."""
+    try:
+        context_prompts = {
+            "25k_promo": "our ₱25,000 AI Business Agent Flagship promo, which includes 24/7 lead capture and 6 months free maintenance.",
+            "security": "SETHCON's Advanced Security Systems, including Smart CCTV and Biometric Access Control.",
+            "trending": "current IT trends like AI automation and secure cloud networking.",
+            "cabling": "our professional Structured Cabling and Data Center fit-out services for new constructions."
+        }
+        
+        topic = context_prompts.get(request.context, "SETHCON Technologies' overall expertise in AI, Security, and IT Solutions.")
+        
+        prompt = f"Write a professional, high-converting Facebook post for SETHCON Technologies Corp. centered on: {topic}. Include emojis, a call to action, and hashtags. Return ONLY the post text wrapped in <draft> tags, a 2-word keyword in <image_keyword> tags, and a DALL-E prompt in <image_prompt> tags."
+        
+        ai_response = await get_ai_response(prompt)
+        
+        # Extract tags manually to update globals if needed
+        import re
+        if "<draft>" in ai_response.lower():
+            draft_match = re.search(r'<draft>(.*?)</draft>', ai_response, re.DOTALL | re.IGNORECASE)
+            if draft_match: globals()["CURRENT_DRAFT"] = draft_match.group(1).strip()
+        
+        if "<image_keyword>" in ai_response.lower():
+            kw_match = re.search(r'<image_keyword>(.*?)</image_keyword>', ai_response, re.DOTALL | re.IGNORECASE)
+            if kw_match: globals()["CURRENT_IMAGE_KEYWORD"] = kw_match.group(1).strip()
+            
+        if "<image_prompt>" in ai_response.lower():
+            ip_match = re.search(r'<image_prompt>(.*?)</image_prompt>', ai_response, re.DOTALL | re.IGNORECASE)
+            if ip_match: globals()["CURRENT_IMAGE_PROMPT"] = ip_match.group(1).strip()
+
+        return {"status": "success", "response": ai_response}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 

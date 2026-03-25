@@ -201,9 +201,31 @@ const App = () => {
             const data = await res.json();
             if (data.status === 'success') {
                 alert("Omni sent the reply!");
+                // Optionally refresh if it was a new lead
+                if (window.refreshLeads) window.refreshLeads();
             }
         } catch (e) { alert("Failed to send reply."); }
         setReplyingTo(null);
+    };
+
+    const handleSuggestPost = async (context) => {
+        setIsLoading(true);
+        try {
+            const res = await fetch('/api/admin/suggest_post', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ context })
+            });
+            const data = await res.json();
+            if (data.status === 'success') {
+                // The backend updates global state which we fetch via interval
+                // But we can trigger an immediate fetch if we want
+                const draftRes = await fetch('/api/draft');
+                const draftData = await draftRes.json();
+                setDraftContent(draftData.draft);
+            }
+        } catch (e) { alert("Failed to suggest post."); }
+        setIsLoading(false);
     };
 
     const toggleCall = async () => {
@@ -251,7 +273,12 @@ const App = () => {
         return (
             <div style={{ backgroundColor: '#f0fdf4', minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: 'Inter, sans-serif' }}>
                 <header style={{ backgroundColor: '#065f46', color: 'white', padding: '15px 30px', fontWeight: 'bold', fontSize: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>🛡️ SETHCON Admin Hub</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
+                        <div>🛡️ SETHCON Admin Hub</div>
+                        <div style={{ fontSize: '11px', backgroundColor: clientConfig?.has_page_token ? '#10b981' : '#ef4444', color: 'white', padding: '2px 8px', borderRadius: '4px' }}>
+                            {clientConfig?.has_page_token ? '● FB Connected' : '○ FB Disconnected'}
+                        </div>
+                    </div>
                     <div style={{ fontSize: '14px', fontWeight: 'normal' }}>Live Control Panel</div>
                 </header>
                 
@@ -316,13 +343,34 @@ const App = () => {
                             </div>
                         )}
 
-                        <button 
-                            onClick={handlePublish}
-                            disabled={!draftContent || isPublishing}
-                            style={{ padding: '15px', backgroundColor: draftContent && !isPublishing ? '#10b981' : '#cbd5e1', color: 'white', border: 'none', borderRadius: '8px', fontSize: '18px', fontWeight: 'bold', cursor: draftContent && !isPublishing ? 'pointer' : 'not-allowed', transition: 'background-color 0.2s', boxShadow: '0 4px 6px rgba(16, 185, 129, 0.2)' }}
-                        >
-                            {isPublishing ? 'Publishing...' : '🚀 Approve & Publish to Facebook Wall'}
-                        </button>
+                        <div style={{ display: 'flex', gap: '10px', marginTop: '10px', flexWrap: 'wrap' }}>
+                            <button 
+                                onClick={() => handleSuggestPost('25k_promo')}
+                                style={{ flex: 1, padding: '10px', backgroundColor: '#eff6ff', color: '#1e40af', border: '1px solid #bfdbfe', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                            >🎯 25k Promo</button>
+                            <button 
+                                onClick={() => handleSuggestPost('security')}
+                                style={{ flex: 1, padding: '10px', backgroundColor: '#f0fdf4', color: '#166534', border: '1px solid #bbf7d0', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                            >🛡️ Security</button>
+                            <button 
+                                onClick={() => handleSuggestPost('trending')}
+                                style={{ flex: 1, padding: '10px', backgroundColor: '#fdf2f8', color: '#9d174d', border: '1px solid #fbcfe8', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                            >🔥 Trending</button>
+                             <button 
+                                onClick={() => handleSuggestPost('cabling')}
+                                style={{ flex: 1, padding: '10px', backgroundColor: '#fff7ed', color: '#9a3412', border: '1px solid #ffedd5', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                            >🏗️ Cabling</button>
+                        </div>
+                        
+                        <div style={{ marginTop: '20px' }}>
+                            <button 
+                                onClick={handlePublish}
+                                disabled={!draftContent || isPublishing}
+                                style={{ width: '100%', padding: '15px', backgroundColor: draftContent && !isPublishing ? '#10b981' : '#cbd5e1', color: 'white', border: 'none', borderRadius: '8px', fontSize: '18px', fontWeight: 'bold', cursor: draftContent && !isPublishing ? 'pointer' : 'not-allowed', transition: 'background-color 0.2s', boxShadow: '0 4px 6px rgba(16, 185, 129, 0.2)' }}
+                            >
+                                {isPublishing ? 'Publishing...' : '🚀 Approve & Publish to Facebook Wall'}
+                            </button>
+                        </div>
                     </div>
 
                     {/* Right: Chat UI */}

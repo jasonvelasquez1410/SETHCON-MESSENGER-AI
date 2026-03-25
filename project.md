@@ -37,9 +37,10 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 
 1. **Lead Verification**: Ensure "Quick-Action" buttons correctly trigger and engage with leads from the Secret Hub.
 2. **Engagement Post Automation**: Refine the logic for Omni to suggest posts based on trending topics or specific promotional seasons (e.g., 25k AI Promo).
-3. **Multi-Tenant Scaffolding**: Prepare the architecture to support clients beyond the default Sethcon identity (Mockup Factory).
+3. **Client Dashboard Expansion**: Enhancing the "Mockup Factory" to allow direct editing of `clients.json` from the UI.
+4. **CRM Integration**: Finalize the two-way sync between Google Sheets and the Lead Tracker.
 
 ## 🧠 Memory Log
 
 - **2026-03-24**: Finalized Secret Hub implementation, including the visual post preview and Lead Inbox.
-- **2026-03-25**: Documented Sethcon Omni AI project structure. Implemented **Unified Lead Tracker** to merge messenger and comment-based leads with one-click AI engagement.
+- **2026-03-25**: Documented Sethcon Omni AI project structure. Implemented **Unified Lead Tracker** to merge messenger and comment-based leads. Migrated hardcoded configs to `api/clients.json` for multi-tenant support. Added **Quick-Action Suggestion Buttons** (25k Promo, Security, etc.) to the Admin Hub for proactive marketing.
