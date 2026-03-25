@@ -27,6 +27,7 @@ const App = () => {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [isSaving, setIsSaving] = useState(false);
     const [isDemoMode, setIsDemoMode] = useState(false); // Track if we are in demo mode
+    const [selectedPillar, setSelectedPillar] = useState(null); // Track selected marketing pillar
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -244,6 +245,7 @@ const App = () => {
 
     const handleSuggestPost = async (context) => {
         setIsLoading(true);
+        setSelectedPillar(context);
         try {
             const res = await fetch('/api/admin/suggest_post', {
                 method: 'POST',
@@ -252,14 +254,13 @@ const App = () => {
             });
             const data = await res.json();
             if (data.status === 'success') {
-                // The backend updates global state which we fetch via interval
-                // But we can trigger an immediate fetch if we want
                 const draftRes = await fetch('/api/draft');
                 const draftData = await draftRes.json();
                 setDraftContent(draftData.draft);
             }
         } catch (e) { alert("Failed to suggest post."); }
         setIsLoading(false);
+        // Keep selectedPillar for a moment or clear it if you want
     };
 
     const toggleCall = async () => {
@@ -327,15 +328,23 @@ const App = () => {
                         </h2>
                         
                         {/* THE VISUAL PREVIEW BOX */}
-                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px' }}>
+                        <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px', position: 'relative' }}>
+                            {isLoading && (
+                                <div style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(255,255,255,0.8)', zIndex: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '15px' }}>
+                                    <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite' }}></div>
+                                    <div style={{ fontSize: '14px', fontWeight: 'bold', color: '#1e293b' }}>Omni is Thinking...</div>
+                                    <div style={{ fontSize: '11px', color: '#64748b' }}>Applying Marketing Strategy: <span style={{ color: '#3b82f6', fontWeight: 'bold' }}>{selectedPillar?.replace('_', ' ').toUpperCase()}</span></div>
+                                </div>
+                            )}
                             <div style={{ height: '250px', backgroundColor: '#e2e8f0', position: 'relative', overflow: 'hidden' }}>
                                 <img 
-                                    src={customImageUrl || `https://loremflickr.com/800/600/${imageKeyword || 'technology'}?lock=${draftContent?.length || 0}`} 
+                                    src={customImageUrl || `https://loremflickr.com/800/600/${encodeURIComponent(imageKeyword || 'technology')}?lock=${draftContent?.length || 0}`} 
                                     alt="Post Suggestion" 
                                     style={{ width: '100%', height: '100%', objectFit: 'cover', transition: 'opacity 0.5s' }}
                                     key={customImageUrl || imageKeyword}
+                                    onError={(e) => { e.target.src = 'https://images.unsplash.com/photo-1451187580459-43490279c0fa?q=80&w=800&auto=format&fit=crop'; }}
                                 />
-                                <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold' }}>
+                                <div style={{ position: 'absolute', top: '10px', left: '10px', backgroundColor: 'rgba(0,0,0,0.6)', color: 'white', padding: '4px 10px', borderRadius: '4px', fontSize: '10px', fontWeight: 'bold', zIndex: 5 }}>
                                     📷 Suggested Visual: {imageKeyword}
                                 </div>
                             </div>
@@ -389,13 +398,13 @@ const App = () => {
                             <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#7e22ce', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                                 🎯 MARKETING STRATEGY HUB (Select Pillar)
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
-                                <button onClick={() => handleSuggestPost('25k_promo')} style={styles.pillarBtn}>🤖 AI & Tech</button>
-                                <button onClick={() => handleSuggestPost('security')} style={styles.pillarBtn}>🛡️ Security</button>
-                                <button onClick={() => handleSuggestPost('it_solutions')} style={styles.pillarBtn}>🔌 IT Solutions</button>
-                                <button onClick={() => handleSuggestPost('cabling')} style={styles.pillarBtn}>🏗️ Cabling</button>
-                                <button onClick={() => handleSuggestPost('hr_services')} style={styles.pillarBtn}>👔 HR Services</button>
-                                <button onClick={() => handleSuggestPost('trending')} style={styles.pillarBtn}>🔥 Trending</button>
+                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                                <button onClick={() => handleSuggestPost('25k_promo')} style={{ ...styles.pillarBtn, border: selectedPillar === '25k_promo' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === '25k_promo' ? '#f5f3ff' : 'white' }}>🤖 AI & Tech</button>
+                                <button onClick={() => handleSuggestPost('security')} style={{ ...styles.pillarBtn, border: selectedPillar === 'security' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'security' ? '#f5f3ff' : 'white' }}>🛡️ Security</button>
+                                <button onClick={() => handleSuggestPost('it_solutions')} style={{ ...styles.pillarBtn, border: selectedPillar === 'it_solutions' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'it_solutions' ? '#f5f3ff' : 'white' }}>🔌 IT Solutions</button>
+                                <button onClick={() => handleSuggestPost('cabling')} style={{ ...styles.pillarBtn, border: selectedPillar === 'cabling' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'cabling' ? '#f5f3ff' : 'white' }}>🏗️ Cabling</button>
+                                <button onClick={() => handleSuggestPost('hr_services')} style={{ ...styles.pillarBtn, border: selectedPillar === 'hr_services' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'hr_services' ? '#f5f3ff' : 'white' }}>👔 HR Services</button>
+                                <button onClick={() => handleSuggestPost('trending')} style={{ ...styles.pillarBtn, border: selectedPillar === 'trending' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'trending' ? '#f5f3ff' : 'white' }}>🔥 Trending</button>
                             </div>
                         </div>
                         
