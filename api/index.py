@@ -230,9 +230,25 @@ async def approve_draft(request: Request):
 # --- TARGETED LEAD FOLLOW-UP APIS ---
 @app.get("/api/admin/conversations")
 async def get_admin_conversations():
-    """Fetches recent conversations from the Facebook Page."""
+    """Fetches and merges recent conversations from Facebook and Google Sheets."""
+    threads = []
+    errors = []
+
+    # 1. FETCH FROM GOOGLE SHEETS (CRM)
+    if LEAD_SHEET_URL:
+        try:
+            res_sheets = requests.get(f"{LEAD_SHEET_URL}?action=read", timeout=5)
+            if res_sheets.status_code == 200:
+                sheet_data = res_sheets.json()
+                threads.extend(sheet_data.get("leads", []))
+            else:
+                errors.append(f"Sheets API error: {res_sheets.status_code}")
+        except Exception as e:
+            errors.append(f"Sheets sync error: {str(e)}")
+
+    # 2. FETCH FROM FACEBOOK
     if not fb_page_access_token:
-        return {"conversations": []}
+        return {"threads": threads, "errors": errors + ["FB Token missing"]}
     
     try:
         # 0. Get our own Page ID dynamically
@@ -327,12 +343,24 @@ async def get_admin_conversations():
         # Sort combined list by most recent time
         threads.sort(key=lambda x: x["updated_time"], reverse=True)
         print(f"DEBUG: Returning {len(threads)} final lead threads.")
-        return {"threads": threads[:100], "debug_info": {"token_set": bool(fb_page_access_token), "page_id_used": my_id}}
+        return {
+            "threads": threads[:100], 
+            "status": "success", 
+            "errors": errors,
+            "has_page_token": bool(fb_page_access_token),
+            "page_id": my_id
+        }
     except Exception as e:
         import traceback
         error_msg = f"{str(e)}\n{traceback.format_exc()}"
         print(f"Error fetching conversations: {error_msg}")
-        return {"threads": [], "debug_error": str(e), "debug_info": {"token_set": bool(fb_page_access_token)}}
+        return {
+            "threads": threads, 
+            "status": "partial_success", 
+            "error": str(e), 
+            "errors": errors, 
+            "has_page_token": bool(fb_page_access_token)
+        }
 
 class ManualReplyRequest(BaseModel):
     recipient_id: str

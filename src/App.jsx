@@ -32,6 +32,8 @@ const App = () => {
     const [selectedPillar, setSelectedPillar] = useState(null); // Track selected marketing pillar
     const [allClients, setAllClients] = useState([]); // NEW: For client switcher
     const [customContext, setCustomContext] = useState(''); // NEW: For tailored posts
+    const [apiErrors, setApiErrors] = useState([]); // NEW: Detailed backend errors
+    const [hasPageToken, setHasPageToken] = useState(true); // NEW: Token status
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -159,6 +161,8 @@ const App = () => {
                 const res = await fetch('/api/admin/conversations');
                 const data = await res.json();
                 setConversations(data.threads || []);
+                setApiErrors(data.errors || []);
+                setHasPageToken(data.has_page_token !== false);
                 if (data.debug_info) window.omniDebug = data.debug_info;
             } catch (e) { }
             if (manual) setIsRefreshing(false);
@@ -280,13 +284,10 @@ const App = () => {
             const res = await fetch('/api/admin/sync_leads');
             const data = await res.json();
             if (data.status === 'success') {
-                setConversations(prev => {
-                    // Merge new threads into existing ones, avoiding duplicates
-                    const existingIds = new Set(prev.map(t => t.id));
-                    const newThreads = (data.threads || []).filter(t => !existingIds.has(t.id));
-                    return [...newThreads, ...prev];
-                });
-                alert(`Sync Complete! ${data.threads?.length || 0} leads processed.`);
+                // Now that the backend merges sheet leads in fetchConversations,
+                // we just need to trigger a fresh fetch to see them.
+                if (window.refreshLeads) window.refreshLeads();
+                alert(`Sync Triggered! Merging ${data.threads?.length || 0} sheet leads.`);
             } else {
                 alert("Sync failed: " + (data.error || "Unknown error"));
             }
@@ -637,26 +638,38 @@ const App = () => {
                             />
                         </div>
                         
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '400px', overflowY: 'auto', paddingRight: '5px' }}>
+                        <div style={{ display: 'flex', gap: '8px', marginBottom: '15px', flexWrap: 'wrap' }}>
+                             <div style={{ padding: '4px 10px', borderRadius: '4px', fontSize: '11px', backgroundColor: hasPageToken ? '#dcfce7' : '#fee2e2', color: hasPageToken ? '#166534' : '#991b1b', fontWeight: 'bold', border: `1px solid ${hasPageToken ? '#bbf7d0' : '#fecaca'}` }}>
+                                🔑 Meta Token: {hasPageToken ? 'Active' : 'Missing/Expired'}
+                            </div>
+                            <div style={{ padding: '4px 10px', borderRadius: '4px', fontSize: '11px', backgroundColor: apiErrors.length === 0 ? '#dcfce7' : '#fef9c3', color: apiErrors.length === 0 ? '#166534' : '#854d0e', fontWeight: 'bold', border: `1px solid ${apiErrors.length === 0 ? '#bbf7d0' : '#fef08a'}` }}>
+                                📡 Sync Status: {apiErrors.length === 0 ? 'Connected' : 'Warning'}
+                            </div>
+                            {apiErrors.map((err, i) => (
+                                <div key={i} style={{ padding: '4px 10px', borderRadius: '4px', fontSize: '10px', backgroundColor: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3' }}>
+                                    ⚠️ {err}
+                                </div>
+                            ))}
+                        </div>
+                        
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '500px', overflowY: 'auto', paddingRight: '5px' }}>
                             {conversations.filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase())).length === 0 ? (
                                 <div style={{ padding: '40px', textAlign: 'center', backgroundColor: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '12px' }}>
-                                    <div style={{ color: '#94a3b8', fontStyle: 'italic', marginBottom: '15px' }}>
-                                        {searchTerm ? 'No leads match your search.' : 'Your Facebook Inbox is currently empty (0 threads).'}
+                                    <div style={{ fontSize: '32px', marginBottom: '15px' }}>{searchTerm ? '🔎' : '📭'}</div>
+                                    <div style={{ color: '#64748b', fontWeight: 'bold', marginBottom: '5px' }}>
+                                        {searchTerm ? 'No leads match your search' : 'Your Lead Tracker is ready'}
+                                    </div>
+                                    <div style={{ color: '#94a3b8', fontSize: '12px', marginBottom: '25px' }}>
+                                        {searchTerm ? 'Try a different name or ID.' : 'Omni is listening for Facebook messages and comments. Sync your sheets to pull historical leads.'}
                                     </div>
                                     
-                                    {!searchTerm && (
+                                    {apiErrors.length > 0 && (
                                         <div style={{ backgroundColor: '#fff7ed', border: '1px solid #ffedd5', padding: '15px', borderRadius: '8px', marginBottom: '20px', textAlign: 'left', fontSize: '12px', color: '#9a3412' }}>
-                                            <strong>⚠️ Not seeing your leads?</strong>
+                                            <strong>⚠️ Connection Issues Detected:</strong>
                                             <ul style={{ margin: '8px 0 0 0', paddingLeft: '20px' }}>
-                                                <li>Click <strong>Refresh</strong> to try again.</li>
-                                                <li>Your <strong>Facebook Page Token</strong> might be expired.</li>
-                                                <li>Ensure the Page Token has <code>pages_messaging</code> permission.</li>
+                                                {apiErrors.map((err, idx) => <li key={idx}>{err}</li>)}
+                                                {!hasPageToken && <li>Facebook Page Token is missing or invalid.</li>}
                                             </ul>
-                                            {window.omniDebug && (
-                                                <div style={{ marginTop: '10px', padding: '8px', backgroundColor: '#fff', borderRadius: '4px', border: '1px solid #fed7aa', fontSize: '11px' }}>
-                                                    <strong>🔧 Technical Info:</strong> Token Set: {window.omniDebug.token_set ? '✅' : '❌'} | Page ID: {window.omniDebug.page_id_used || 'None'}
-                                                </div>
-                                            )}
                                         </div>
                                     )}
 
