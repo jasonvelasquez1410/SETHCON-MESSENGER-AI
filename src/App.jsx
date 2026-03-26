@@ -638,6 +638,34 @@ const App = () => {
                             />
                         </div>
                         
+                        {/* QUICK GUIDE SECTION */}
+                        <div style={{ 
+                            backgroundColor: '#eff6ff', 
+                            border: '2px solid #3b82f6', 
+                            borderRadius: '12px', 
+                            padding: '15px', 
+                            marginBottom: '20px',
+                            boxShadow: '0 4px 6px rgba(59, 130, 246, 0.1)'
+                        }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
+                                <span style={{ fontSize: '18px' }}>🏹</span>
+                                <strong style={{ color: '#1e40af', fontSize: '14px' }}>Omni-Hunter Quick Guide</strong>
+                            </div>
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '11px', color: '#1e3a8a' }}>
+                                <div style={{ backgroundColor: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #dbeafe' }}>
+                                    <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>🎯 Follow-up / 💬 DM</div>
+                                    <div>Consultative greeting & technical requirement gathering.</div>
+                                </div>
+                                <div style={{ backgroundColor: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #dbeafe' }}>
+                                    <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>🚀 Engage (Promo)</div>
+                                    <div>Push the ₱25,000 AI Flagship offer & demo.</div>
+                                </div>
+                            </div>
+                            <div style={{ marginTop: '10px', padding: '8px', backgroundColor: '#fff7ed', border: '1px solid #ffedd5', borderRadius: '8px', fontSize: '10px', color: '#9a3412' }}>
+                                <strong>💡 THE PUBLIC + PM RULE:</strong> Manual replies to <b>Comments</b> trigger a Public Post AND a Private Message simultaneously for max visibility!
+                            </div>
+                        </div>
+                        
                         <div style={{ display: 'flex', gap: '8px', marginBottom: '15px', flexWrap: 'wrap' }}>
                              <div style={{ padding: '4px 10px', borderRadius: '4px', fontSize: '11px', backgroundColor: hasPageToken ? '#dcfce7' : '#fee2e2', color: hasPageToken ? '#166534' : '#991b1b', fontWeight: 'bold', border: `1px solid ${hasPageToken ? '#bbf7d0' : '#fecaca'}` }}>
                                 🔑 Meta Token: {hasPageToken ? 'Active' : 'Missing/Expired'}
@@ -652,6 +680,7 @@ const App = () => {
                             ))}
                         </div>
                         
+
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '500px', overflowY: 'auto', paddingRight: '5px' }}>
                             {conversations.filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase())).length === 0 ? (
                                 <div style={{ padding: '40px', textAlign: 'center', backgroundColor: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: '12px' }}>
