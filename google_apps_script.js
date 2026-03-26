@@ -40,5 +40,36 @@ function doPost(e) {
 }
 
 function doGet(e) {
-  return ContentService.createTextOutput("SETHCON Webhook is Active");
+  var action = e.parameter.action;
+  
+  if (action === "read") {
+    try {
+      var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
+      var rows = sheet.getDataRange().getValues();
+      var leads = [];
+      
+      // Skip header row if exists
+      for (var i = 1; i < rows.length; i++) {
+        var row = rows[i];
+        leads.push({
+          id: "sheet_" + i,
+          type: "sheet_lead",
+          customer_name: row[1] + " (Sheet)",
+          contact_info: row[2],
+          last_message: "Requirement: " + row[4],
+          history: [{from: "Client", text: row[4]}],
+          updated_time: new Date(row[0]).toISOString() || new Date().toISOString(),
+          unread: false
+        });
+      }
+      
+      return ContentService.createTextOutput(JSON.stringify({"status":"success", "leads": leads}))
+        .setMimeType(ContentService.MimeType.JSON);
+    } catch (err) {
+      return ContentService.createTextOutput(JSON.stringify({"status":"error", "message": err.toString()}))
+        .setMimeType(ContentService.MimeType.JSON);
+    }
+  }
+  
+  return ContentService.createTextOutput("SETHCON Webhook is Active. Use ?action=read to fetch leads.");
 }

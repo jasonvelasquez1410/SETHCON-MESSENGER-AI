@@ -389,13 +389,14 @@ async def manual_reply(request: ManualReplyRequest):
 
 class SuggestPostRequest(BaseModel):
     context: str = "general"
+    custom_context: str = "" # NEW: For user-driven context
 
 @app.post("/api/admin/suggest_post")
 async def suggest_post_trigger(request: SuggestPostRequest, background_tasks: BackgroundTasks):
     """Triggers only TEXT generation in the background for speed."""
     globals()["CURRENT_DRAFT"] = None
     globals()["CURRENT_IMAGE_SEED"] = 0 # Clear seed to indicate no image yet
-    background_tasks.add_task(generate_text_background, request.context)
+    background_tasks.add_task(generate_text_background, request.context, request.custom_context)
     return {"status": "generating"}
 
 @app.post("/api/admin/generate_image")
@@ -404,20 +405,24 @@ async def trigger_image_generation(request: SuggestPostRequest, background_tasks
     background_tasks.add_task(generate_image_background, request.context)
     return {"status": "generating_image"}
 
-async def generate_text_background(context: str):
-    """Generates only the marketing text."""
+async def generate_text_background(context: str, custom_context: str = ""):
+    """Generates only the marketing text with optional custom context."""
     global CURRENT_DRAFT
     try:
         context_prompts = {
             "25k_promo": "our ₱25,000 AI Business Agent Flagship promo...",
-            "security": "SETHCON's Advanced Security Systems...",
-            "it_solutions": "our professional IT Solutions...",
-            "cabling": "our professional Structured Cabling...",
-            "hr_services": "SETHCON's Human Resources Services...",
-            "trending": "current IT trends..."
+            "security": "SETHCON's Advanced Security Systems (CCTV, Biometrics)...",
+            "it_solutions": "our professional IT Solutions (Server, Network)...",
+            "cabling": "our professional Structured Cabling (Fiber, Data Center)...",
+            "hr_services": "SETHCON's Human Resources & Staffing Services...",
+            "trending": "current IT and AI trends relevant to businesses in Philippines..."
         }
         topic = context_prompts.get(context, "SETHCON's expertise.")
-        prompt = f"Write a professional Facebook post for SETHCON about: {topic}. Return ONLY the post text wrapped in <draft> tags. DO NOT generate image tags yet."
+        
+        # Combine with custom context if provided
+        final_context = f"{topic}. Special focus on: {custom_context}" if custom_context else topic
+        
+        prompt = f"Write a professional, high-converting Facebook post for SETHCON about: {final_context}. Include emojis, a call to action, and hashtags like #SETHCON #AI. Return ONLY the post text wrapped in <draft> tags. DO NOT generate image tags yet."
         ai_response = await get_ai_response(prompt)
         import re
         draft_match = re.search(r'<draft>(.*?)</draft>', ai_response, re.DOTALL | re.IGNORECASE)
@@ -454,6 +459,30 @@ async def save_client(request: SaveClientRequest):
             raise HTTPException(status_code=500, detail="Failed to save configuration.")
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/admin/clients")
+async def list_clients():
+    """Returns all available client IDs and names."""
+    configs = load_clients()
+    return {"clients": [{"id": k, "name": v.get("business_name", v.get("name", k))} for k, v in configs.items()]}
+
+@app.get("/api/admin/sync_leads")
+async def sync_leads():
+    """Fetches leads from Google Sheets (Two-way sync)."""
+    if not LEAD_SHEET_URL:
+        return {"threads": [], "error": "Lead Sheet URL not set."}
+    
+    try:
+        # We call the Apps Script with ?action=read
+        response = requests.get(f"{LEAD_SHEET_URL}?action=read", timeout=10)
+        if response.status_code == 200:
+            data = response.json()
+            return {"threads": data.get("leads", []), "status": "success"}
+        else:
+            return {"threads": [], "error": f"Sheets API returned {response.status_code}"}
+    except Exception as e:
+        print(f"Sync error: {e}")
+        return {"threads": [], "error": str(e)}
 
 class ChatRequest(BaseModel):
     message: str

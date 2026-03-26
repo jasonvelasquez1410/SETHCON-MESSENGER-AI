@@ -44,7 +44,11 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 
 - **2026-03-24**: Finalized Secret Hub implementation, including the visual post preview and Lead Inbox.
 - **2026-03-25**: Finalized Build V9.3 with Persistent Image Seeding. **Build V10-V12**: Manual Media and Visual Locking. **Build V13**: Full Page Connection verified with permanent Page Access Token. **Build V14**: Added Server Diagnostics for live troubleshooting. **Build V15**: Fixed visual rotation via Deterministic Hashing.
-- **2026-03-26**: 
-  - **Build V16**: Successfully implemented **Async Background Tasks** to avoid Vercel 10s timeouts for AI suggestions. 
-  - **Build V17**: Overhauled UI to a **"Text-First" Flow**—Omni writes the copy immediately, and the user chooses whether to add AI visuals or manual uploads. 
+- **2026-03-26**:
+  - **Build V16**: Successfully implemented **Async Background Tasks** to avoid Vercel 10s timeouts for AI suggestions.
+  - **Build V17**: Overhauled UI to a **"Text-First" Flow**—Omni writes the copy immediately, and the user chooses whether to add AI visuals or manual uploads.
   - **Build V18**: Enabled **Public Comment Replies** in the Hub. Manual replies now trigger both a visible public response on Facebook and a private DM, maximizing marketing reach. Omni is now fully operational across both private and public channels.
+  - **Build V19**:
+    - **Client Manager**: Added a dropdown to instantly switch and edit different client configurations from `clients.json`.
+    - **Dynamic Marketing**: Added a "Custom Context" field for Omni to generate more specific, tailored promotional posts.
+    - **Two-Way CRM Sync**: Implemented a "Sync Sheets" feature to pull leads directly from the Google Sheet back into the Hub.

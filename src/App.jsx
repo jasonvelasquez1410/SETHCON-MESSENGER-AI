@@ -30,6 +30,8 @@ const App = () => {
     const [isSaving, setIsSaving] = useState(false);
     const [isDemoMode, setIsDemoMode] = useState(false); // Track if we are in demo mode
     const [selectedPillar, setSelectedPillar] = useState(null); // Track selected marketing pillar
+    const [allClients, setAllClients] = useState([]); // NEW: For client switcher
+    const [customContext, setCustomContext] = useState(''); // NEW: For tailored posts
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -143,6 +145,13 @@ const App = () => {
                 setImagePrompt(dataP.prompt);
             } catch (e) { }
         };
+        const fetchAllClients = async () => {
+            try {
+                const res = await fetch('/api/admin/clients');
+                const data = await res.json();
+                setAllClients(data.clients || []);
+            } catch (e) { }
+        };
         const fetchConversations = async (manual = false) => {
             if (isDemoMode && !manual) return; // Don't overwrite demo data unless manual refresh
             if (manual) setIsRefreshing(true);
@@ -155,6 +164,7 @@ const App = () => {
             if (manual) setIsRefreshing(false);
         };
         fetchKeywords();
+        fetchAllClients();
         fetchConversations();
 
         const interval = setInterval(() => {
@@ -256,12 +266,50 @@ const App = () => {
             await fetch('/api/admin/suggest_post', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ context })
+                body: JSON.stringify({ context, custom_context: customContext })
             });
         } catch (e) { 
             console.error("Suggestion error:", e);
             setIsLoading(false);
         }
+    };
+
+    const handleSyncLeads = async () => {
+        setIsRefreshing(true);
+        try {
+            const res = await fetch('/api/admin/sync_leads');
+            const data = await res.json();
+            if (data.status === 'success') {
+                setConversations(prev => {
+                    // Merge new threads into existing ones, avoiding duplicates
+                    const existingIds = new Set(prev.map(t => t.id));
+                    const newThreads = (data.threads || []).filter(t => !existingIds.has(t.id));
+                    return [...newThreads, ...prev];
+                });
+                alert(`Sync Complete! ${data.threads?.length || 0} leads processed.`);
+            } else {
+                alert("Sync failed: " + (data.error || "Unknown error"));
+            }
+        } catch (e) { alert("Sync failed: " + e.message); }
+        setIsRefreshing(false);
+    };
+
+    const switchClient = async (clientId) => {
+        try {
+            const res = await fetch(`/api/config?client=${clientId}`);
+            const theme = await res.json();
+            setClientConfig(theme);
+            setBuilderData({
+                id: theme.id,
+                business_name: theme.business_name || '',
+                name: theme.name || '',
+                color: theme.brand_color || '#2563eb',
+                logo: theme.logo || '',
+                knowledge: theme.custom_knowledge || '',
+                primary_services: theme.primary_services || ''
+            });
+            alert(`Switched to ${theme.business_name || theme.name}`);
+        } catch (e) { alert("Failed to switch client."); }
     };
 
     const handleGenerateImage = async () => {
@@ -335,7 +383,21 @@ const App = () => {
                             </div>
                         </div>
                     </div>
-                    <div style={{ fontSize: '14px', fontWeight: 'normal' }}>Live Control Panel</div>
+                    
+                    {/* CLIENT SELECTOR */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                        <select 
+                            onChange={(e) => switchClient(e.target.value)}
+                            value={clientConfig?.id || 'default'}
+                            style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.2)', backgroundColor: 'rgba(255,255,255,0.1)', color: 'white', fontSize: '12px', cursor: 'pointer', outline: 'none' }}
+                        >
+                            <option value="" disabled style={{ color: '#000' }}>Switch Client...</option>
+                            {allClients.map(c => (
+                                <option key={c.id} value={c.id} style={{ color: '#000' }}>{c.name}</option>
+                            ))}
+                        </select>
+                        <div style={{ fontSize: '14px', fontWeight: 'normal' }}>Live Control Panel</div>
+                    </div>
                 </header>
                 
                 <div style={{ display: 'flex', flex: 1, padding: '20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
@@ -456,11 +518,23 @@ const App = () => {
                         </div>
 
 
-                        {/* MARKETING STRATEGY HUB */}
+                         {/* MARKETING STRATEGY HUB */}
                         <div style={{ marginTop: '5px', padding: '15px', backgroundColor: '#fdfcfe', border: '1px solid #e9d5ff', borderRadius: '12px', marginBottom: '15px' }}>
                             <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#7e22ce', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                                 🎯 MARKETING STRATEGY HUB (Select Pillar)
                             </div>
+                            
+                            {/* CUSTOM CONTEXT INPUT */}
+                            <div style={{ marginBottom: '12px' }}>
+                                <input 
+                                    type="text" 
+                                    placeholder="Add specific context (e.g. Solar Promo CDO)..." 
+                                    value={customContext}
+                                    onChange={(e) => setCustomContext(e.target.value)}
+                                    style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e9d5ff', fontSize: '12px', outline: 'none' }}
+                                />
+                            </div>
+
                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
                                 <button onClick={() => handleSuggestPost('25k_promo')} style={{ ...styles.pillarBtn, border: selectedPillar === '25k_promo' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === '25k_promo' ? '#f5f3ff' : 'white' }}>🤖 AI & Tech</button>
                                 <button onClick={() => handleSuggestPost('security')} style={{ ...styles.pillarBtn, border: selectedPillar === 'security' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'security' ? '#f5f3ff' : 'white' }}>🛡️ Security</button>
@@ -517,7 +591,7 @@ const App = () => {
                                     <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>{conversations.length} identified</span>
                                 </h2>
                                 <button 
-                                    onClick={handleRefresh}
+                                    onClick={window.refreshLeads}
                                     disabled={isRefreshing}
                                     style={{ 
                                         padding: '5px 10px', 
@@ -533,6 +607,25 @@ const App = () => {
                                     }}
                                 >
                                     {isRefreshing ? '⌛' : '🔄'} Refresh
+                                </button>
+                                <button 
+                                    onClick={handleSyncLeads}
+                                    disabled={isRefreshing}
+                                    style={{ 
+                                        padding: '5px 10px', 
+                                        backgroundColor: '#10b981', 
+                                        border: 'none', 
+                                        borderRadius: '6px', 
+                                        fontSize: '12px', 
+                                        cursor: isRefreshing ? 'not-allowed' : 'pointer',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '5px',
+                                        color: 'white',
+                                        fontWeight: 'bold'
+                                    }}
+                                >
+                                    📊 Sync Sheets
                                 </button>
                             </div>
                             <input 
