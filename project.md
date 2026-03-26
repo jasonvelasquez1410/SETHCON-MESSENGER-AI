@@ -8,15 +8,18 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 - **Goal**: A centralized AI Sales and Marketing Intelligence system that controls Sethcon's Facebook presence, automates lead engagement, and monitors activity via a "Secret Hub" admin portal.
 - **Main URL**: [sethcon-messenger-ai.vercel.app](https://sethcon-messenger-ai.vercel.app/)
 - **Admin Hub**: `?admin=secrethub` (Strategic control center)
+- **Team Guide**: [OMNI_HUNTER_TEAM_GUIDE.md](file:///c:/Users/ACER/Documents/Programming%20Folder%20Rep/AI%20AGENT%20-%20S%20FB/OMNI_HUNTER_TEAM_GUIDE.md) (Step-by-step for the team)
+- **Latest Walkthrough**: [walkthrough.md](file:///C:/Users/ACER/.gemini/antigravity/brain/b2df6a7a-da74-43dd-9d8d-7207a5021139/walkthrough.md) (Visual Proof of V21)
 
 ## 🏗️ Technical Architecture
 
 - **Frontend**: Vite + React SPA (`src/App.jsx`)
 - **Backend**: FastAPI (Python) hosted on Vercel (`api/index.py`)
 - **AI Engine**: Google Gemini (Flash 1.5/2.0) with multi-model fallback.
+- **Unified Sync Feed**: A single backend endpoint (`/api/admin/conversations`) that pulls and merges leads from both Facebook Graph API and Google Sheets CRM for data persistence.
 - **Integrations**:
   - **Facebook Graph API**: For Messenger, Page Feed, and Post Publishing.
-  - **Google Sheets**: For real-time Lead CRM logging via Google Apps Script.
+  - **Google Sheets**: For real-time Lead CRM logging via Google Apps Script (Build V19+ with `?action=read` support).
   - **Vapi**: (Optional) For AI Voice Employee capabilities.
 
 ## 🌟 Core Features
@@ -24,21 +27,21 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 - **Secret Hub (Marketing Portal)**:
   - **Draft Approval**: Omni generates post drafts with DALL-E prompts; admins review, edit, and publish directly to the FB Timeline.
   - **Unified Lead Tracker**: A merged view of Messenger threads and Facebook Feed commenters with one-click AI "Quick-Action" follow-up buttons.
+  - **In-App Quick Guide (NEW)**: A visual training box in the UI that explains the UI buttons and the **"Public + PM" Rule**.
+  - **Health Status Bar**: Real-time badges for **Meta Token** and **Sync Status** ensure the admin knows the connection is healthy.
   - **Live Engagement Monitor**: Real-time tracking of likes, comments, and reactions on Sethcon's Facebook page.
   - **Live CRM Database**: Embedded Google Sheet tracking HOT/WARM leads.
 
 - **Omni-Hunter Protocol**:
-
   - Consultative "Hunter" logic across 5 pillars: Technology, Security, IT Solutions, Cablings, and HR.
   - Automated lead qualification and scoring (HOT/WARM/COLD).
-  - **Auto-Reply**: Detects public comments on FB posts, replies publicly, and "slides into DMs" for conversion.
+  - **Auto-Reply (ACTIVE)**: Detects public comments on FB posts, replies publicly, and automatically "slides into DMs" for conversion.
 
 ## 📅 Pending Tasks / Next Steps
 
-1. **Lead Verification**: Ensure "Quick-Action" buttons correctly trigger and engage with leads from the Secret Hub.
-2. **Engagement Post Automation**: Refine the logic for Omni to suggest posts based on trending topics or specific promotional seasons (e.g., 25k AI Promo).
-3. **Client Dashboard Expansion**: Enhancing the "Mockup Factory" to allow direct editing of `clients.json` from the UI.
-4. **CRM Integration**: Finalize the two-way sync between Google Sheets and the Lead Tracker.
+1. **Performance Monitoring**: Monitor the "Sync Sheets" performance in production and handle edge cases for large sheet datasets.
+2. **Expand Client Configs**: Add more client-specific knowledge and branding to `clients.json` as the platform scales.
+3. **Refine AI Prompts**: Continuously tune the system prompts for the "Omni-Hunter" persona to improve lead conversion rates.
 
 ## 🧠 Memory Log
 
@@ -52,3 +55,12 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **Client Manager**: Added a dropdown to instantly switch and edit different client configurations from `clients.json`.
     - **Dynamic Marketing**: Added a "Custom Context" field for Omni to generate more specific, tailored promotional posts.
     - **Two-Way CRM Sync**: Implemented a "Sync Sheets" feature to pull leads directly from the Google Sheet back into the Hub.
+  - **Build V20 (Reliability Overhaul)**:
+    - **Unified Lead Sync**: Backend now merges Sheets and FB leads permanently, preventing "disappearing" leads on auto-refresh.
+    - **Health Status UI**: Replaced the static warning box with real-time badges for Meta Token and Sync Status.
+    - **Automated AI**: Confirmed that the automated reply logic for comments and messages is now fully active across the platform.
+  - **Build V21 (Visibility & Training Overhaul)**:
+    - **"Golden Token" Restoration**: Resolved the "Blind Token" issue by correctly adding `pages_read_user_content` and `pages_read_engagement` scopes.
+    - **Lead Depth**: Confirmed visibility of **43 historical threads** in the Unified Tracker.
+    - **In-App Quick Guide**: Implemented a visual training box directly in the UI to explain button functions and the **"Public + PM" Rule**.
+    - **Connection Security**: Secured a **Permanent Page Token** in production to prevent future connectivity drop-offs.
