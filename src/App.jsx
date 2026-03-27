@@ -54,6 +54,33 @@ const App = () => {
     const messagesEndRef = useRef(null);
     const scrollContainerRef = useRef(null);
 
+    const fetchConfig = async () => {
+        const adminParams = new URLSearchParams(window.location.search);
+        const adminMode = adminParams.get('admin');
+        const clientId = adminMode === 'secrethub' ? 'admin' : (adminParams.get('client') || 'default');
+        try {
+            const res = await fetch(`/api/config?client=${clientId}`);
+            const theme = await res.json();
+            setClientConfig(theme);
+            if (theme.last_event) setLastEvent(theme.last_event);
+            
+            // Diagnostic check for Page Token (will be empty if not set in Vercel)
+            if (adminMode === 'secrethub' && !theme.has_page_token) {
+                console.warn("ADMIN WARNING: FB_PAGE_ACCESS_TOKEN is not set in Vercel Dashboard!");
+            }
+            document.title = `${(theme.business_name || theme.name)} - Demo`;
+
+            setMessages([{
+                role: 'model',
+                content: theme.id === 'default'
+                    ? "Hello! I'm your SETHCON AI Assistant. How can I help you today?"
+                    : `Hello! I'm your ${theme.business_name || theme.name} AI Assistant. How can I help you today?`
+            }]);
+        } catch (err) {
+            console.error("Failed to fetch config:", err);
+        }
+    };
+
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
         const mode = params.get('mode');
@@ -76,33 +103,6 @@ const App = () => {
             }
             return;
         }
-
-        const fetchConfig = async () => {
-            const adminParams = new URLSearchParams(window.location.search);
-            const adminMode = adminParams.get('admin');
-            const clientId = adminMode === 'secrethub' ? 'admin' : (adminParams.get('client') || 'default');
-            try {
-                const res = await fetch(`/api/config?client=${clientId}`);
-                const theme = await res.json();
-                setClientConfig(theme);
-                if (theme.last_event) setLastEvent(theme.last_event);
-                
-                // Diagnostic check for Page Token (will be empty if not set in Vercel)
-                if (adminMode === 'secrethub' && !theme.has_page_token) {
-                    console.warn("ADMIN WARNING: FB_PAGE_ACCESS_TOKEN is not set in Vercel Dashboard!");
-                }
-                document.title = `${(theme.business_name || theme.name)} - Demo`;
-
-                setMessages([{
-                    role: 'model',
-                    content: theme.id === 'default'
-                        ? "Hello! I'm your SETHCON AI Assistant. How can I help you today?"
-                        : `Hello! I'm your ${theme.business_name || theme.name} AI Assistant. How can I help you today?`
-                }]);
-            } catch (err) {
-                console.error("Failed to fetch config:", err);
-            }
-        };
 
         fetchConfig();
 

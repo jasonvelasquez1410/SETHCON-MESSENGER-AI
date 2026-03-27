@@ -133,6 +133,13 @@ api_key = os.getenv("GEMINI_API_KEY", "").strip()
 fb_page_access_token = os.getenv("FB_PAGE_ACCESS_TOKEN", "").strip()
 fb_verify_token = os.getenv("FB_VERIFY_TOKEN", "").strip()
 
+# Global AI Config
+if api_key:
+    try:
+        genai.configure(api_key=api_key)
+    except:
+        print("DEBUG: Failed to configure genai at startup.")
+
 # --- LEAD LOGGING CONFIG ---
 # Replace this with the URL from your Google Apps Script deployment
 LEAD_SHEET_URL = os.getenv("LEAD_SHEET_URL", "https://script.google.com/macros/s/AKfycbzL4O5t-GRFGm9qUSNkEeMkOB51-Zfdys583PyCiZ4euoZLT0x2bkHBIcbATdATBbRR/exec")
@@ -159,8 +166,9 @@ def log_lead_to_sheets(payload: dict):
 @app.get("/api/config")
 async def get_config(client: str = "default"):
     """Returns the full theme and identity data for the frontend."""
-    configs = load_clients()
+    configs = load_clients() or {}
     config = configs.get(client, configs.get("default", {}))
+    
     if client == "admin":
         config = {
             "name": "SETHCON Admin",
@@ -170,29 +178,37 @@ async def get_config(client: str = "default"):
             "logo": "SC-ADM",
             "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
         }
-    # Real Token & API Health Check (NEW V22.2)
+        
+    # Real Token & API Health Check
     token_status = "valid"
     if not fb_page_access_token:
         token_status = "missing"
     else:
         try:
             # Quick check against /me
-            me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=3)
+            me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=2)
             if me_res.status_code != 200:
                 token_status = "expired"
-        except:
+        except Exception as e:
+            print(f"DEBUG: Token check error: {e}")
             token_status = "error"
     
     # Check Gemini Quota (Simple attempt)
     ai_status = "healthy"
-    try:
-        genai.configure(api_key=api_key, transport='rest')
-        # We don't want to waste quota on every config call, so we'll just check if key exists
-        if not api_key: ai_status = "missing_key"
-    except:
-        ai_status = "config_error"
+    if not api_key: 
+        ai_status = "missing_key"
     
-    return {**config, "id": client, "has_page_token": bool(fb_page_access_token), "token_status": token_status, "ai_status": ai_status, "last_event": globals().get("LAST_EVENT_TIME", 0)}
+    # Ensure config is a dict
+    final_config = config if isinstance(config, dict) else {}
+    
+    return {
+        **final_config, 
+        "id": client, 
+        "has_page_token": bool(fb_page_access_token), 
+        "token_status": token_status, 
+        "ai_status": ai_status, 
+        "last_event": globals().get("LAST_EVENT_TIME", 0)
+    }
 
 # --- LIVE EVENTS ENDPOINT ---
 @app.get("/api/events")
