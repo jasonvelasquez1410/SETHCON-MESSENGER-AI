@@ -34,6 +34,9 @@ const App = () => {
     const [customContext, setCustomContext] = useState(''); // NEW: For tailored posts
     const [apiErrors, setApiErrors] = useState([]); // NEW: Detailed backend errors
     const [hasPageToken, setHasPageToken] = useState(true); // NEW: Token status
+    const [leadFilter, setLeadFilter] = useState('all'); // NEW: For filtering leads (all, message, comment, sheet)
+    const [tokenStatus, setTokenStatus] = useState('valid'); // NEW: valid, expired, missing, permission_denied
+    const [showTokenGuide, setShowTokenGuide] = useState(false); // NEW: Guide for permanent tokens
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -163,6 +166,7 @@ const App = () => {
                 setConversations(data.threads || []);
                 setApiErrors(data.errors || []);
                 setHasPageToken(data.has_page_token !== false);
+                if (data.token_status) setTokenStatus(data.token_status);
                 if (data.debug_info) window.omniDebug = data.debug_info;
             } catch (e) { }
             if (manual) setIsRefreshing(false);
@@ -667,16 +671,53 @@ const App = () => {
                         </div>
                         
                         <div style={{ display: 'flex', gap: '8px', marginBottom: '15px', flexWrap: 'wrap' }}>
-                             <div style={{ padding: '4px 10px', borderRadius: '4px', fontSize: '11px', backgroundColor: hasPageToken ? '#dcfce7' : '#fee2e2', color: hasPageToken ? '#166534' : '#991b1b', fontWeight: 'bold', border: `1px solid ${hasPageToken ? '#bbf7d0' : '#fecaca'}` }}>
-                                🔑 Meta Token: {hasPageToken ? 'Active' : 'Missing/Expired'}
+                             <div style={{ 
+                                padding: '4px 10px', 
+                                borderRadius: '4px', 
+                                fontSize: '11px', 
+                                backgroundColor: tokenStatus === 'valid' ? '#dcfce7' : '#fee2e2', 
+                                color: tokenStatus === 'valid' ? '#166534' : '#991b1b', 
+                                fontWeight: 'bold', 
+                                border: `1px solid ${tokenStatus === 'valid' ? '#bbf7d0' : '#fecaca'}`,
+                                cursor: tokenStatus === 'expired' ? 'pointer' : 'default'
+                            }}
+                            onClick={() => { if(tokenStatus === 'expired') setShowTokenGuide(true); }}
+                            >
+                                🔑 Meta Token: {tokenStatus === 'valid' ? 'Active' : tokenStatus === 'expired' ? 'SESSION EXPIRED (Click to Fix)' : tokenStatus.toUpperCase()}
                             </div>
                             <div style={{ padding: '4px 10px', borderRadius: '4px', fontSize: '11px', backgroundColor: apiErrors.length === 0 ? '#dcfce7' : '#fef9c3', color: apiErrors.length === 0 ? '#166534' : '#854d0e', fontWeight: 'bold', border: `1px solid ${apiErrors.length === 0 ? '#bbf7d0' : '#fef08a'}` }}>
                                 📡 Sync Status: {apiErrors.length === 0 ? 'Connected' : 'Warning'}
+                            </div>
+                            <div style={{ padding: '4px 10px', borderRadius: '4px', fontSize: '11px', backgroundColor: clientConfig?.ai_status === 'healthy' ? '#dcfce7' : '#fee2e2', color: clientConfig?.ai_status === 'healthy' ? '#166534' : '#991b1b', fontWeight: 'bold', border: `1px solid ${clientConfig?.ai_status === 'healthy' ? '#bbf7d0' : '#fecaca'}` }}>
+                                🤖 AI Status: {clientConfig?.ai_status === 'healthy' ? 'Healthy' : clientConfig?.ai_status === 'config_error' ? 'Quota Exhausted / Error' : (clientConfig?.ai_status || 'Checking...').toUpperCase()}
                             </div>
                             {apiErrors.map((err, i) => (
                                 <div key={i} style={{ padding: '4px 10px', borderRadius: '4px', fontSize: '10px', backgroundColor: '#fff1f2', color: '#be123c', border: '1px solid #fecdd3' }}>
                                     ⚠️ {err}
                                 </div>
+                            ))}
+                        </div>
+                        
+                        {/* LEAD TYPE FILTER BUTTONS */}
+                        <div style={{ display: 'flex', gap: '5px', marginBottom: '15px' }}>
+                            {['all', 'message', 'comment', 'sheet'].map(type => (
+                                <button 
+                                    key={type}
+                                    onClick={() => setLeadFilter(type)}
+                                    style={{ 
+                                        padding: '4px 10px', 
+                                        borderRadius: '6px', 
+                                        fontSize: '10px', 
+                                        fontWeight: 'bold',
+                                        backgroundColor: leadFilter === type ? '#1e40af' : 'white',
+                                        color: leadFilter === type ? 'white' : '#64748b',
+                                        border: '1px solid #e2e8f0',
+                                        cursor: 'pointer',
+                                        textTransform: 'capitalize'
+                                    }}
+                                >
+                                    {type}
+                                </button>
                             ))}
                         </div>
                         
@@ -722,14 +763,32 @@ const App = () => {
                                         style={{ padding: '12px 24px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 6px rgba(37, 99, 235, 0.2)' }}
                                     >✨ Click here to see the Buttons & History (Demo Mode)</button>
                                 </div>
-                            ) : conversations.filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase())).map(thread => (
+                            ) : conversations
+                                .filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase()))
+                                .filter(t => leadFilter === 'all' || t.type === leadFilter)
+                                .map(thread => (
                                 <div key={thread.id} style={{ display: 'flex', flexDirection: 'column', padding: '15px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
                                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
                                         <div>
                                             <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#1e293b' }}>{thread.customer_name}</div>
                                             <div style={{ fontSize: '11px', color: '#94a3b8' }}>ID: {thread.customer_id} <button onClick={() => { navigator.clipboard.writeText(thread.customer_id); alert("ID Copied!"); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>📋</button></div>
                                         </div>
-                                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>{new Date(thread.updated_time).toLocaleDateString()}</div>
+                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '5px' }}>
+                                            <div style={{ fontSize: '10px', color: '#94a3b8' }}>{new Date(thread.updated_time).toLocaleDateString()}</div>
+                                            {thread.status && (
+                                                <div style={{ 
+                                                    fontSize: '9px', 
+                                                    fontWeight: 'bold', 
+                                                    padding: '2px 8px', 
+                                                    borderRadius: '4px', 
+                                                    backgroundColor: thread.status === 'HOT' ? '#fecaca' : thread.status === 'WARM' ? '#fef9c3' : '#e2e8f0',
+                                                    color: thread.status === 'HOT' ? '#991b1b' : thread.status === 'WARM' ? '#854d0e' : '#475569',
+                                                    border: `1px solid ${thread.status === 'HOT' ? '#fca5a5' : thread.status === 'WARM' ? '#fde68a' : '#cbd5e1'}`
+                                                }}>
+                                                    🔥 {thread.status}
+                                                </div>
+                                            )}
+                                        </div>
                                     </div>
                                     
                                     <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px', borderLeft: '2px solid #e2e8f0', paddingLeft: '10px', backgroundColor: '#fff', borderRadius: '4px', padding: '10px' }}>
@@ -897,7 +956,42 @@ const App = () => {
                     </div>
                 </div>
 
-                {/* BOTTOM: CRM LEAD DATABASE */}
+                {/* PERMANENT TOKEN GUIDE MODAL */}
+                {showTokenGuide && (
+                    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.7)', zIndex: 9999, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
+                        <div style={{ backgroundColor: 'white', borderRadius: '16px', maxWidth: '600px', width: '100%', padding: '30px', boxShadow: '0 20px 25px rgba(0,0,0,0.1)', position: 'relative' }}>
+                            <button onClick={() => setShowTokenGuide(false)} style={{ position: 'absolute', top: '20px', right: '20px', background: 'none', border: 'none', fontSize: '24px', cursor: 'pointer', color: '#94a3b8' }}>✕</button>
+                            <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#1e3a8a', marginBottom: '15px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                🛡️ Generate a Permanent Token
+                            </h2>
+                            <p style={{ fontSize: '14px', color: '#475569', lineHeight: '1.6', marginBottom: '20px' }}>
+                                To stop your connection from expiring every 60 days, follow the <b>System User</b> method:
+                            </p>
+                            <div style={{ backgroundColor: '#f8fafc', padding: '20px', borderRadius: '12px', fontSize: '13px', color: '#334155', border: '1px solid #e2e8f0' }}>
+                                <ol style={{ margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    <li>Go to <b>Meta Business Suite</b> &rarr; <b>Business Settings</b>.</li>
+                                    <li>Navigate to <b>Users</b> &rarr; <b>System Users</b>.</li>
+                                    <li>Create a new "Admin" System User.</li>
+                                    <li>Click <b>"Assign Assets"</b> and add your Facebook Page.</li>
+                                    <li>Click <b>"Generate New Token"</b> and check: 
+                                        <br/>• <code style={{color: '#be123c'}}>pages_messaging</code>
+                                        <br/>• <code style={{color: '#be123c'}}>pages_read_engagement</code>
+                                        <br/>• <code style={{color: '#be123c'}}>pages_manage_metadata</code>
+                                    </li>
+                                    <li>Copy the new token into your <b>.env</b> file.</li>
+                                </ol>
+                            </div>
+                            <button 
+                                onClick={() => setShowTokenGuide(false)}
+                                style={{ width: '100%', marginTop: '25px', padding: '12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}
+                            >
+                                I Understand, Close Guide
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {/* CRM LEAD DATABASE */}
                 <div style={{ padding: '0 20px 40px 20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box' }}>
                     <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '15px' }}>

@@ -15,6 +15,12 @@ else:
     try:
         res = requests.get(url)
         print(f"Status: {res.status_code}")
-        print(f"Permissions: {res.text}")
+        print(f"Full Response: {res.text}")
+        if res.status_code != 200:
+            data = res.json()
+            error = data.get("error", {})
+            print(f"Error Message: {error.get('message')}")
+            print(f"Error Code: {error.get('code')}")
+            print(f"Error Subcode: {error.get('error_subcode')}")
     except Exception as e:
         print(f"Error: {e}")

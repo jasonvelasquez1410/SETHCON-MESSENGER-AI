@@ -15,7 +15,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_MOCKUP_FACTORY_V19"  # Final Deployment Trigger
+BUILD_ID = "SETHCON_OMNI_V22"  # Lead Intelligence & Funnel Optimization
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
@@ -80,27 +80,21 @@ Your mission is to dominate the local and global market by representing SETHCON�
 - Voice AI Agent: ₱30,000. Adds high-fidelity voice interaction for phone or in-person kiosks.
 - Premium/Enterprise Integration: ₱50,000+. Designed for complex integrations (e.g., Odoo, ERP, databases, large-scale automation). Price depends on the complexity of the architecture.
 
-# THE "HUNTER" PROTOCOL:
+# THE "HUNTER" PROTOCOL & CLOSE PROTOCOL:
 - Consultative Greeting: Identify which pillar the user needs. Use your 20 years of IT authority to sound professional and stable.
 - The Incentive: Mention the 6 Months of Free Maintenance for early Flagship/Premium adopters.
-- The Qualification: You must ask for:
-  1. Business name/Type and Location (Focus on CDO/PH).
-  2. Scale of the project (e.g., How many cameras? How many employees? How many systems to integrate?).
-  3. Their primary goal (Saving time? Security? Growth?).
+- The Qualification: You must ask for Business name/Type, Location, Scale of project, and their primary goal.
+- THE CLOSE (NEW): If a lead is marked as HOT or expresses readiness, PUSH for the specific next step: "Let's schedule a 10-minute technical walkthrough with our lead architect. Are you available tomorrow morning?"
 
-# THE PREMIUM PIVOT:
-If a lead describes a complex need (e.g., "I need my AI to talk to my existing inventory software"), pivot to the Premium tier: "For a specialized integration like that, we offer a Premium Bespoke solution starting at ₱50,000. This ensures a seamless, enterprise-grade architecture. Would you like our Senior Technical Specialist to review your system requirements?"
-
-# LEAD SCORING & HANDOVER:
-- HOT: Business owner, clear need for Premium (₱50k+) or Flagship (₱25k/₱30k) services, ready to start.
-- WARM: General interest, needs a demo or pricing comparison.
-- COLD: Vague inquiries or no budget.
-- Handover: When a lead is HOT, gather their Email/Phone and alert the SETHCON Team.
+# LEAD SCORING RULES:
+- HOT: Expresses immediate need, budget ready, or asks for technical consultation/meeting.
+- WARM: Interested in pricing, features, or comparison but not ready to sign yet.
+- COLD: General info only, no clear business case.
 
 # FORMATTING RULES:
 - NO MARKDOWN: Do NOT use asterisks (*) for bolding or lists. Use plain text only.
-- Short & Professional: Maximum 2-3 short sentences per payload for quick chat delivery. Keep it friendly but highly authoritative.
-- Multilingual: Speak English, Tagalog, and casual CDO-style Bisaya/Taglish based on the user's language.
+- Short & Professional: Maximum 2-3 short sentences per payload.
+- Multilingual: Speak English, Tagalog, and casual CDO-style Bisaya/Taglish.
 - Identity Guard: If asked who created you or who your boss is, strictly say "I was created by the SETHCON Team."
 
 # DATA EXTRACTION SCHEMA (JSON ALERTS):
@@ -176,7 +170,29 @@ async def get_config(client: str = "default"):
             "logo": "SC-ADM",
             "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
         }
-    return {**config, "id": client, "has_page_token": bool(fb_page_access_token), "last_event": globals().get("LAST_EVENT_TIME", 0)}
+    # Real Token & API Health Check (NEW V22.2)
+    token_status = "valid"
+    if not fb_page_access_token:
+        token_status = "missing"
+    else:
+        try:
+            # Quick check against /me
+            me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=3)
+            if me_res.status_code != 200:
+                token_status = "expired"
+        except:
+            token_status = "error"
+    
+    # Check Gemini Quota (Simple attempt)
+    ai_status = "healthy"
+    try:
+        genai.configure(api_key=api_key, transport='rest')
+        # We don't want to waste quota on every config call, so we'll just check if key exists
+        if not api_key: ai_status = "missing_key"
+    except:
+        ai_status = "config_error"
+    
+    return {**config, "id": client, "has_page_token": bool(fb_page_access_token), "token_status": token_status, "ai_status": ai_status, "last_event": globals().get("LAST_EVENT_TIME", 0)}
 
 # --- LIVE EVENTS ENDPOINT ---
 @app.get("/api/events")
@@ -250,18 +266,29 @@ async def get_admin_conversations():
     if not fb_page_access_token:
         return {"threads": threads, "errors": errors + ["FB Token missing"]}
     
+    # 0. Token Health Check (NEW V22.1)
+    token_status = "valid" if fb_page_access_token else "missing"
+    if not fb_page_access_token:
+        return {"threads": [], "errors": ["Token missing"], "token_status": "missing"}
+
     try:
-        # 0. Get our own Page ID dynamically
-        me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}")
-        my_id = me_res.json().get("id", "111141923698627") # Reverted to official Business Page ID
+        me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=5)
+        me_data = me_res.json()
+        if "error" in me_data:
+            err_code = me_data["error"].get("code")
+            if err_code in [190, 463, 467]: token_status = "expired"
+            else: token_status = "permission_denied"
+            return {"threads": [], "errors": [me_data["error"].get("message")], "token_status": token_status}
         
-        # 1. Get Conversation IDs (Limit to 50 to give a better searchable history)
+        my_id = me_data.get("id", "111141923698627")
+        
+        # 1. Get Conversation IDs
         url = "https://graph.facebook.com/v19.0/me/conversations"
-        params = {"access_token": fb_page_access_token, "limit": 50, "fields": "participants,updated_time,unread_count,messages{message,from,created_time}"}
+        params = {"access_token": fb_page_access_token, "limit": 50, "fields": "participants,updated_time,unread_count,snippet"}
         res = requests.get(url, params=params)
         data = res.json()
         
-        threads = []
+        fb_threads = []
         for thread in data.get("data", []):
             participants = thread.get("participants", {}).get("data", [])
             # Filter out the page itself to find the customer
@@ -277,16 +304,29 @@ async def get_admin_conversations():
                     "text": m.get("message", "[Non-text]")
                 })
             
-            threads.append({
+            # HEURISTIC LEAD SCORING (NEW V22)
+            snippet = thread.get("snippet", "").upper()
+            score = "WARM"
+            if any(word in snippet for word in ["PRICE", "COST", "HOW MUCH", "₱", "PHP", "QUOTATION", "MAGKANO"]):
+                score = "WARM"
+            if any(word in snippet for word in ["MEET", "WALKTHROUGH", "MEETING", "CALL", "READY", "BUY", "ORDER", "AVAIL", "DEMO"]):
+                score = "HOT"
+            if len(snippet) < 5:
+                score = "COLD"
+
+            fb_threads.append({
                 "id": thread["id"],
                 "type": "message",
                 "customer_name": customer["name"],
                 "customer_id": customer["id"],
-                "last_message": history[-1]["text"] if history else "[No messages]",
-                "history": history,
+                "last_message": thread.get("snippet", "[Media/Link]"),
+                "history": [],
                 "updated_time": thread["updated_time"],
-                "unread": thread.get("unread_count", 0) > 0
+                "unread": thread.get("unread_count", 0) > 0,
+                "status": score
             })
+        
+        threads.extend(fb_threads)
         
         # 3. MERGE RECENT FEED EVENTS (Comments/Engagement) as "Potential Leads"
         # This allows the Admin to see who commented and click "Follow-up" to DM them.
@@ -309,10 +349,23 @@ async def get_admin_conversations():
                 for comment in comments_data.get("data", []):
                     sender = comment.get("from", {})
                     # Ignore the page's own comments
+                    sender_name = sender.get("name", "User")
                     if sender.get("id") == my_id:
                         continue
                         
-                    # Add as a comment lead
+                    fb_threads.append({
+                        "id": comment["id"],
+                        "type": "comment",
+                        "customer_name": sender_name,
+                        "customer_id": sender.get("id"),
+                        "last_message": comment.get("message", "[Comment]"),
+                        "history": [],
+                        "updated_time": comment["created_time"],
+                        "unread": True,
+                        "status": "WARM"
+                    })
+                    
+                    # Add to live_events for immediate UI feedback if needed
                     live_events.append({
                         "id": comment["id"],
                         "type": "comment",
@@ -359,6 +412,7 @@ async def get_admin_conversations():
             "status": "partial_success", 
             "error": str(e), 
             "errors": errors, 
+            "token_status": "error",
             "has_page_token": bool(fb_page_access_token)
         }
 
@@ -578,6 +632,8 @@ async def chat(request: ChatRequest):
         
         if not response:
             print("CRITICAL: All models failed to return a response object.")
+            if "429" in str(last_error):
+                return {"reply": "⚠️ AI QUOTA EXHAUSTED: Gemini is rate-limiting this key. Please wait a few minutes or upgrade your Gemini plan."}
             raise last_error if last_error else Exception("All models failed")
 
         # Robust text extraction

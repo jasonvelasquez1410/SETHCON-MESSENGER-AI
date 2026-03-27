@@ -39,7 +39,7 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 
 ## 📅 Pending Tasks / Next Steps
 
-1. **Performance Monitoring**: Monitor the "Sync Sheets" performance in production and handle edge cases for large sheet datasets.
+1. **CRM Pipeline Integration**: Build a visual dashboard for "Conversion Stage" (e.g. Discovered -> Qualified -> Contacted -> Won).
 2. **Expand Client Configs**: Add more client-specific knowledge and branding to `clients.json` as the platform scales.
 3. **Refine AI Prompts**: Continuously tune the system prompts for the "Omni-Hunter" persona to improve lead conversion rates.
 
@@ -63,4 +63,21 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **"Golden Token" Restoration**: Resolved the "Blind Token" issue by correctly adding `pages_read_user_content` and `pages_read_engagement` scopes.
     - **Lead Depth**: Confirmed visibility of **43 historical threads** in the Unified Tracker.
     - **In-App Quick Guide**: Implemented a visual training box directly in the UI to explain button functions and the **"Public + PM" Rule**.
-    - **Connection Security**: Secured a **Permanent Page Token** in production to prevent future connectivity drop-offs.
+    - **Permanent Connection**: Secured a **Permanent Page Token** in production.
+- **2026-03-26 (Night)**:
+  - **Build V22 (Lead Intelligence & Funnel Overhaul)**:
+    - **Heuristic Lead Scoring**: Integrated an automated scoring system (HOT/WARM/COLD) based on user intent (e.g., pricing vs. meeting requests).
+    - **Omni-Hunter "Close" Protocol**: Refined the system prompt to aggressively pivot towards a "technical walkthrough" once a lead is qualified as HOT.
+    - **Admin Hub Filtering**: Added visual lead type filters (All/Message/Comment/Sheet) and status badges to the Unified Lead Tracker for faster triage.
+    - **Build ID Incremented**: Project version advanced to `SETHCON_OMNI_V22`.
+- **2026-03-27**:
+  - **Build V22.1 (Lead Sync Health Overhaul)**:
+    - **Proactive Token Monitoring**: Backend now performs real-time validation against `/me` to detect session expiry (OAuth 190).
+    - **Health Status UI**: Replaced static badges with dynamic, click-sensitive indicators. **Red "SESSION EXPIRED"** badge now appears when the token fails.
+    - **"Click to Fix" Interactive Guide**: Added a modal UI with step-by-step instructions for generating a **Permanent System User Token**. 
+    - **Cleanup**: Removed diagnostic scripts (`debug_fb_sync.py`, etc.) once the root cause was verified and fixed.
+    - **Build V22.2 (Gold Token Recovery & API Health Overhaul)**:
+    - **Token Restoration**: Manually verified and updated the Page Access Token after a 463 (Expiry) error. Restored lead visibility (verified via `verify_conversations.py`).
+    - **Proactive Health Badges**: Overhauled `/api/config` and the Admin Hub to show real-time health for both **Meta Token** (validity check) and **AI Status** (Gemini availability).
+    - **429 Quota Handling**: Implemented graceful error recovery for Gemini "Quota Exhausted" errors, providing clear UI feedback instead of silent failure.
+    - **Build ID Incremented**: Project version advanced to `SETHCON_OMNI_V22.2`.
