@@ -37,6 +37,8 @@ const App = () => {
     const [leadFilter, setLeadFilter] = useState('all'); // NEW: For filtering leads (all, message, comment, sheet)
     const [tokenStatus, setTokenStatus] = useState('valid'); // NEW: valid, expired, missing, permission_denied
     const [showTokenGuide, setShowTokenGuide] = useState(false); // NEW: Guide for permanent tokens
+    const [viewMode, setViewMode] = useState('list'); // 'list' or 'pipeline' (CRM)
+    const [updatingStage, setUpdatingStage] = useState(null); // ID of lead being updated
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -219,8 +221,26 @@ const App = () => {
         setIsPublishing(false);
     };
 
-    const handleManualReply = async (recipientId, instruction) => {
-        setReplyingTo(recipientId);
+    const handleUpdateStage = async (leadId, newStage) => {
+        setUpdatingStage(leadId);
+        try {
+            const res = await fetch('/api/admin/update_lead_stage', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ lead_id: leadId, stage: newStage })
+            });
+            if (res.ok) {
+                setConversations(prev => prev.map(t => t.id === leadId ? { ...t, stage: newStage } : t));
+            }
+        } catch (e) {
+            console.error("Failed to update stage:", e);
+        } finally {
+            setUpdatingStage(null);
+        }
+    };
+
+    const handleManualReply = async (threadId, instruction) => {
+        setReplyingTo(threadId);
         try {
             const res = await fetch('/api/admin/manual_reply', {
                 method: 'POST',
@@ -589,56 +609,34 @@ const App = () => {
                     
                     {/* LEFT: TARGETED LEAD INBOX */}
                     <div style={{ flex: 1.5, backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', minWidth: '400px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                                <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#1e3a8a', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-                                    <span>📩 Unified Lead Tracker</span>
-                                    <span style={{ fontSize: '11px', backgroundColor: '#dbeafe', color: '#1e40af', padding: '3px 10px', borderRadius: '99px', fontWeight: 'normal' }}>{conversations.length} identified</span>
-                                </h2>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
+                            <h2 style={{ fontSize: '18px', display: 'flex', alignItems: 'center', gap: '10px', color: '#1e293b', margin: 0 }}>📥 Unified Lead Tracker <span style={{ fontSize: '12px', padding: '2px 10px', backgroundColor: '#dbeafe', color: '#1e40af', borderRadius: '20px' }}>{conversations.length} identified</span></h2>
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                <div style={{ display: 'flex', backgroundColor: '#f1f5f9', borderRadius: '8px', padding: '2px' }}>
+                                    <button 
+                                        onClick={() => setViewMode('list')}
+                                        style={{ padding: '4px 12px', borderRadius: '6px', fontSize: '11px', border: 'none', fontWeight: 'bold', cursor: 'pointer', backgroundColor: viewMode === 'list' ? 'white' : 'transparent', color: viewMode === 'list' ? '#1e40af' : '#64748b', boxShadow: viewMode === 'list' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none' }}
+                                    >📋 List</button>
+                                    <button 
+                                        onClick={() => setViewMode('pipeline')}
+                                        style={{ padding: '4px 12px', borderRadius: '6px', fontSize: '11px', border: 'none', fontWeight: 'bold', cursor: 'pointer', backgroundColor: viewMode === 'pipeline' ? 'white' : 'transparent', color: viewMode === 'pipeline' ? '#1e40af' : '#64748b', boxShadow: viewMode === 'pipeline' ? '0 1px 2px rgba(0,0,0,0.05)' : 'none' }}
+                                    >📊 Pipeline</button>
+                                </div>
                                 <button 
-                                    onClick={window.refreshLeads}
-                                    disabled={isRefreshing}
-                                    style={{ 
-                                        padding: '5px 10px', 
-                                        backgroundColor: '#f1f5f9', 
-                                        border: '1px solid #e2e8f0', 
-                                        borderRadius: '6px', 
-                                        fontSize: '12px', 
-                                        cursor: isRefreshing ? 'not-allowed' : 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '5px',
-                                        color: '#475569'
-                                    }}
-                                >
-                                    {isRefreshing ? '⌛' : '🔄'} Refresh
-                                </button>
+                                    onClick={fetchConfig}
+                                    style={{ padding: '5px 10px', backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', color: '#475569' }}
+                                >🔄 Refresh</button>
                                 <button 
                                     onClick={handleSyncLeads}
-                                    disabled={isRefreshing}
-                                    style={{ 
-                                        padding: '5px 10px', 
-                                        backgroundColor: '#10b981', 
-                                        border: 'none', 
-                                        borderRadius: '6px', 
-                                        fontSize: '12px', 
-                                        cursor: isRefreshing ? 'not-allowed' : 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '5px',
-                                        color: 'white',
-                                        fontWeight: 'bold'
-                                    }}
-                                >
-                                    📊 Sync Sheets
-                                </button>
+                                    style={{ padding: '5px 10px', backgroundColor: '#10b981', border: 'none', borderRadius: '6px', fontSize: '12px', cursor: 'pointer', color: 'white', fontWeight: 'bold' }}
+                                >📊 Sync</button>
                             </div>
                             <input 
                                 type="text"
-                                placeholder="🔍 Search by name..."
+                                placeholder="🔍 Search name..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px', width: '180px' }}
+                                style={{ padding: '6px 12px', borderRadius: '8px', border: '1px solid #e2e8f0', fontSize: '12px', width: '150px' }}
                             />
                         </div>
                         
@@ -763,109 +761,174 @@ const App = () => {
                                         style={{ padding: '12px 24px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '8px', fontSize: '14px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 6px rgba(37, 99, 235, 0.2)' }}
                                     >✨ Click here to see the Buttons & History (Demo Mode)</button>
                                 </div>
-                            ) : conversations
-                                .filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase()))
-                                .filter(t => leadFilter === 'all' || t.type === leadFilter)
-                                .map(thread => (
-                                <div key={thread.id} style={{ display: 'flex', flexDirection: 'column', padding: '15px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
-                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
-                                        <div>
-                                            <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#1e293b' }}>{thread.customer_name}</div>
-                                            <div style={{ fontSize: '11px', color: '#94a3b8' }}>ID: {thread.customer_id} <button onClick={() => { navigator.clipboard.writeText(thread.customer_id); alert("ID Copied!"); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>📋</button></div>
-                                        </div>
-                                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '5px' }}>
-                                            <div style={{ fontSize: '10px', color: '#94a3b8' }}>{new Date(thread.updated_time).toLocaleDateString()}</div>
-                                            {thread.status && (
-                                                <div style={{ 
-                                                    fontSize: '9px', 
-                                                    fontWeight: 'bold', 
-                                                    padding: '2px 8px', 
-                                                    borderRadius: '4px', 
-                                                    backgroundColor: thread.status === 'HOT' ? '#fecaca' : thread.status === 'WARM' ? '#fef9c3' : '#e2e8f0',
-                                                    color: thread.status === 'HOT' ? '#991b1b' : thread.status === 'WARM' ? '#854d0e' : '#475569',
-                                                    border: `1px solid ${thread.status === 'HOT' ? '#fca5a5' : thread.status === 'WARM' ? '#fde68a' : '#cbd5e1'}`
-                                                }}>
-                                                    🔥 {thread.status}
+                            ) : (
+                                viewMode === 'pipeline' ? (
+                                    <div style={{ display: 'flex', gap: '15px', overflowX: 'auto', paddingBottom: '15px', minHeight: '500px' }}>
+                                        {['DISCOVERED', 'QUALIFIED', 'CONTACTED', 'WON'].map(stage => (
+                                            <div key={stage} style={{ minWidth: '280px', flex: 1, backgroundColor: '#f1f5f9', borderRadius: '12px', padding: '12px', border: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column' }}>
+                                                <div style={{ fontWeight: '800', fontSize: '11px', marginBottom: '12px', display: 'flex', justifyContent: 'space-between', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                                                    <span>{stage === 'DISCOVERED' ? '🆕' : stage === 'QUALIFIED' ? '⭐' : stage === 'CONTACTED' ? '📞' : '🏆'} {stage}</span>
+                                                    <span style={{ backgroundColor: '#fff', padding: '1px 8px', borderRadius: '10px', fontSize: '10px' }}>{conversations.filter(c => (c.stage || 'DISCOVERED') === stage).length}</span>
                                                 </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                    
-                                    <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px', borderLeft: '2px solid #e2e8f0', paddingLeft: '10px', backgroundColor: '#fff', borderRadius: '4px', padding: '10px' }}>
-                                        <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '5px', fontWeight: 'bold', textTransform: 'uppercase' }}>Recent History</div>
-                                        {(thread.history || []).map((msg, idx) => (
-                                            <div key={idx} style={{ marginBottom: '4px', display: 'flex', gap: '5px' }}>
-                                                <span style={{ fontWeight: 'bold', minWidth: '40px', color: msg.from === 'You' ? '#065f46' : '#1e40af' }}>{msg.from}:</span>
-                                                <span style={{ color: '#334155' }}>{msg.text}</span>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto', flex: 1 }}>
+                                                    {conversations
+                                                        .filter(c => (c.stage || 'DISCOVERED') === stage)
+                                                        .filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase()))
+                                                        .map(thread => (
+                                                            <div key={thread.id} style={{ backgroundColor: 'white', padding: '12px', borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)' }}>
+                                                                <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#1e293b', marginBottom: '4px' }}>{thread.customer_name}</div>
+                                                                <div style={{ fontSize: '10px', color: '#64748b', marginBottom: '10px', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', minHeight: '30px' }}>
+                                                                    {thread.last_message || "No message history"}
+                                                                </div>
+                                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                                                    <button onClick={() => { setViewMode('list'); setSearchTerm(thread.customer_name); }} style={{ border: 'none', background: 'none', color: '#3b82f6', fontSize: '10px', fontWeight: 'bold', cursor: 'pointer', padding: 0 }}>Review ↗</button>
+                                                                    <select 
+                                                                        value={thread.stage || 'DISCOVERED'} 
+                                                                        onChange={(e) => handleUpdateStage(thread.id, e.target.value)}
+                                                                        style={{ fontSize: '9px', border: '1px solid #cbd5e1', borderRadius: '4px', backgroundColor: '#f8fafc', fontWeight: 'bold' }}
+                                                                    >
+                                                                        <option value="DISCOVERED">🆕</option>
+                                                                        <option value="QUALIFIED">⭐</option>
+                                                                        <option value="CONTACTED">📞</option>
+                                                                        <option value="WON">🏆</option>
+                                                                    </select>
+                                                                </div>
+                                                            </div>
+                                                        ))}
+                                                </div>
                                             </div>
                                         ))}
-                                        {(!thread.history || thread.history.length === 0) && (
-                                            <div style={{ fontStyle: 'italic' }}>"{thread.last_message}"</div>
-                                        )}
                                     </div>
-
-                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
-                                        {/* TYPE BADGE */}
-                                        <div style={{ 
-                                            fontSize: '9px', 
-                                            fontWeight: 'bold', 
-                                            padding: '2px 6px', 
-                                            borderRadius: '4px', 
-                                            textTransform: 'uppercase',
-                                            backgroundColor: thread.type === 'comment' ? '#fef3c7' : '#dcfce7',
-                                            color: thread.type === 'comment' ? '#92400e' : '#166534',
-                                            border: `1px solid ${thread.type === 'comment' ? '#fde68a' : '#bbf7d0'}`
-                                        }}>
-                                            {thread.type === 'comment' ? '💬 Comment' : '✉️ Message'}
-                                        </div>
-
-                                        <button 
-                                            onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting acknowledging their interest")}
-                                            disabled={replyingTo === thread.customer_id}
-                                            style={{ padding: '6px 12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
-                                        >🎯 Follow-up</button>
-                                        
-                                        <button 
-                                            onClick={() => handleManualReply(thread.customer_id, "Ask for their business type and specific technical needs to provide a custom quote")}
-                                            disabled={replyingTo === thread.customer_id}
-                                            style={{ padding: '6px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
-                                        >💬 Direct Message</button>
-
-                                        <button 
-                                            onClick={() => handleManualReply(thread.customer_id, "Explain our AI Business Agent 25k PHP Flagship promo and ask if they want a demo")}
-                                            disabled={replyingTo === thread.customer_id}
-                                            style={{ padding: '6px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
-                                        >🚀 Engage (Promo)</button>
-                                        
-                                        {thread.type === 'comment' && (
-                                            <button 
-                                                onClick={() => handleManualReply(thread.customer_id, "Send a private direct message thanking them for their comment on our post and offering a consultative demo or quote for SETHCON services.")}
-                                                disabled={replyingTo === thread.customer_id}
-                                                style={{ padding: '6px 12px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
-                                            >📩 Private Reply</button>
-                                        )}
-                                        
-                                        <div style={{ flex: 1, minWidth: '150px' }}>
-                                            <input 
-                                                id={`instr-${thread.customer_id}`}
-                                                type="text" 
-                                                placeholder="Custom Instruction..." 
-                                                style={{ width: '100%', fontSize: '11px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                                            />
-                                        </div>
-                                        <button 
-                                            onClick={() => {
-                                                const instr = document.getElementById(`instr-${thread.customer_id}`).value;
-                                                handleManualReply(thread.customer_id, instr);
-                                            }}
-                                            disabled={replyingTo === thread.customer_id}
-                                            style={{ padding: '8px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                                        >
-                                            {replyingTo === thread.customer_id ? '...' : '🤖 Reply'}
-                                        </button>
+                                ) : (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '500px', overflowY: 'auto', paddingRight: '5px' }}>
+                                        {conversations
+                                            .filter(t => t.customer_name.toLowerCase().includes(searchTerm.toLowerCase()))
+                                            .filter(t => leadFilter === 'all' || t.type === leadFilter)
+                                            .map(thread => (
+                                            <div key={thread.id} style={{ display: 'flex', flexDirection: 'column', padding: '15px', backgroundColor: '#f8fafc', borderRadius: '10px', border: '1px solid #e2e8f0' }}>
+                                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '10px' }}>
+                                                    <div>
+                                                        <div style={{ fontWeight: 'bold', fontSize: '14px', color: '#1e293b' }}>{thread.customer_name}</div>
+                                                        <div style={{ fontSize: '11px', color: '#94a3b8' }}>ID: {thread.customer_id} <button onClick={() => { navigator.clipboard.writeText(thread.customer_id); alert("ID Copied!"); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>📋</button></div>
+                                                    </div>
+                                                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '5px' }}>
+                                                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>{new Date(thread.updated_time).toLocaleDateString()}</div>
+                                                        <div style={{ display: 'flex', gap: '5px' }}>
+                                                            {thread.status && (
+                                                                <div style={{ 
+                                                                    fontSize: '9px', 
+                                                                    fontWeight: 'bold', 
+                                                                    padding: '2px 8px', 
+                                                                    borderRadius: '4px', 
+                                                                    backgroundColor: thread.status === 'HOT' ? '#fecaca' : thread.status === 'WARM' ? '#fef9c3' : '#e2e8f0',
+                                                                    color: thread.status === 'HOT' ? '#991b1b' : thread.status === 'WARM' ? '#854d0e' : '#475569',
+                                                                    border: `1px solid ${thread.status === 'HOT' ? '#fca5a5' : thread.status === 'WARM' ? '#fde68a' : '#cbd5e1'}`
+                                                                }}>
+                                                                    🔥 {thread.status}
+                                                                </div>
+                                                            )}
+                                                            <select 
+                                                                value={thread.stage || 'DISCOVERED'} 
+                                                                onChange={(e) => handleUpdateStage(thread.id, e.target.value)}
+                                                                disabled={updatingStage === thread.id}
+                                                                style={{ 
+                                                                    fontSize: '9px', 
+                                                                    padding: '1px 5px', 
+                                                                    borderRadius: '4px', 
+                                                                    border: '1px solid #e2e8f0', 
+                                                                    backgroundColor: (thread.stage === 'WON' || thread.stage === 'CONTACTED') ? '#dcfce7' : thread.stage === 'QUALIFIED' ? '#fef9c3' : '#fff',
+                                                                    color: (thread.stage === 'WON' || thread.stage === 'CONTACTED') ? '#166534' : thread.stage === 'QUALIFIED' ? '#854d0e' : '#1e40af',
+                                                                    fontWeight: 'bold',
+                                                                    cursor: 'pointer'
+                                                                }}
+                                                            >
+                                                                <option value="DISCOVERED">🆕 DISCOVERED</option>
+                                                                <option value="QUALIFIED">⭐ QUALIFIED</option>
+                                                                <option value="CONTACTED">📞 CONTACTED</option>
+                                                                <option value="WON">🏆 WON</option>
+                                                            </select>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                
+                                                <div style={{ fontSize: '12px', color: '#64748b', marginBottom: '12px', borderLeft: '2px solid #e2e8f0', paddingLeft: '10px', backgroundColor: '#fff', borderRadius: '4px', padding: '10px' }}>
+                                                    <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '5px', fontWeight: 'bold', textTransform: 'uppercase' }}>Recent History</div>
+                                                    {(thread.history || []).map((msg, idx) => (
+                                                        <div key={idx} style={{ marginBottom: '4px', display: 'flex', gap: '5px' }}>
+                                                            <span style={{ fontWeight: 'bold', minWidth: '40px', color: msg.from === 'You' ? '#065f46' : '#1e40af' }}>{msg.from}:</span>
+                                                            <span style={{ color: '#334155' }}>{msg.text}</span>
+                                                        </div>
+                                                    ))}
+                                                    {(!thread.history || thread.history.length === 0) && (
+                                                        <div style={{ fontStyle: 'italic' }}>"{thread.last_message}"</div>
+                                                    )}
+                                                </div>
+            
+                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' }}>
+                                                    {/* TYPE BADGE */}
+                                                    <div style={{ 
+                                                        fontSize: '9px', 
+                                                        fontWeight: 'bold', 
+                                                        padding: '2px 6px', 
+                                                        borderRadius: '4px', 
+                                                        textTransform: 'uppercase',
+                                                        backgroundColor: thread.type === 'comment' ? '#fef3c7' : '#dcfce7',
+                                                        color: thread.type === 'comment' ? '#92400e' : '#166534',
+                                                        border: `1px solid ${thread.type === 'comment' ? '#fde68a' : '#bbf7d0'}`
+                                                    }}>
+                                                        {thread.type === 'comment' ? '💬 Comment' : '✉️ Message'}
+                                                    </div>
+            
+                                                    <button 
+                                                        onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting acknowledging their interest")}
+                                                        disabled={replyingTo === thread.customer_id}
+                                                        style={{ padding: '6px 12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                                    >🎯 Follow-up</button>
+                                                    
+                                                    <button 
+                                                        onClick={() => handleManualReply(thread.customer_id, "Ask for their business type and specific technical needs to provide a custom quote")}
+                                                        disabled={replyingTo === thread.customer_id}
+                                                        style={{ padding: '6px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                                    >💬 Direct Message</button>
+            
+                                                    <button 
+                                                        onClick={() => handleManualReply(thread.customer_id, "Explain our AI Business Agent 25k PHP Flagship promo and ask if they want a demo")}
+                                                        disabled={replyingTo === thread.customer_id}
+                                                        style={{ padding: '6px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                                    >🚀 Engage (Promo)</button>
+                                                    
+                                                    {thread.type === 'comment' && (
+                                                        <button 
+                                                            onClick={() => handleManualReply(thread.customer_id, "Send a private direct message thanking them for their comment on our post and offering a consultative demo or quote for SETHCON services.")}
+                                                            disabled={replyingTo === thread.customer_id}
+                                                            style={{ padding: '6px 12px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                                        >📩 Private Reply</button>
+                                                    )}
+                                                    
+                                                    <div style={{ flex: 1, minWidth: '150px' }}>
+                                                        <input 
+                                                            id={`instr-${thread.customer_id}`}
+                                                            type="text" 
+                                                            placeholder="Custom Instruction..." 
+                                                            style={{ width: '100%', fontSize: '11px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+                                                        />
+                                                    </div>
+                                                    <button 
+                                                        onClick={() => {
+                                                            const instr = document.getElementById(`instr-${thread.customer_id}`).value;
+                                                            handleManualReply(thread.customer_id, instr);
+                                                        }}
+                                                        disabled={replyingTo === thread.customer_id}
+                                                        style={{ padding: '8px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                                    >
+                                                        {replyingTo === thread.customer_id ? '...' : '🤖 Reply'}
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            ))}
                                     </div>
-                                </div>
-                            ))}
+                                )
+                            )}
                         </div>
 
                         {/* MANUAL TARGET ADDITION */}

@@ -77,7 +77,15 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **"Click to Fix" Interactive Guide**: Added a modal UI with step-by-step instructions for generating a **Permanent System User Token**. 
     - **Cleanup**: Removed diagnostic scripts (`debug_fb_sync.py`, etc.) once the root cause was verified and fixed.
     - **Build V22.2 (Gold Token Recovery & API Health Overhaul)**:
-    - **Token Restoration**: Manually verified and updated the Page Access Token after a 463 (Expiry) error. Restored lead visibility (verified via `verify_conversations.py`).
-    - **Proactive Health Badges**: Overhauled `/api/config` and the Admin Hub to show real-time health for both **Meta Token** (validity check) and **AI Status** (Gemini availability).
-    - **429 Quota Handling**: Implemented graceful error recovery for Gemini "Quota Exhausted" errors, providing clear UI feedback instead of silent failure.
+    - **Token Restoration**: Restored lead visibility (41 threads verified) after fixing an overwrite bug in `api/index.py`.
+    - **Proactive Health Badges**: Added real-time health indicators for Meta Token and AI Status to the Admin Hub.
+    - **429 Quota Handling**: Implemented graceful error recovery for Gemini "Quota Exhausted" errors.
+    - **GitHub Deploy**: Pushed all core logic fixes to GitHub `main` branch.
+    - **PENDING**: User is currently generating a 60-day extended token via the "Access Token Tool".
     - **Build ID Incremented**: Project version advanced to `SETHCON_OMNI_V22.2`.
+
+## Current State & Next Steps
+
+- **Connectivity**: Local `.env` is updated with a temporary token. Vercel is waiting for the 60-day token from the user.
+- **Leads**: 40+ leads identified and ready for follow-up.
+- **Resume Point**: Paste the 60-day token into Vercel and then proceed with **CRM Pipeline (Kanban)**.

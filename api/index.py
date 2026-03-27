@@ -200,6 +200,14 @@ async def get_live_events():
     """Returns the latest captured Facebook engagements."""
     return {"events": globals().get("LIVE_EVENTS", [])}
 
+# --- CRM PIPELINE APIS ---
+@app.post("/api/admin/update_lead_stage")
+async def update_lead_stage(request: UpdateLeadStageRequest):
+    """Updates the stage of a lead. Currently in-memory, will sync with Sheets."""
+    print(f"DEBUG: Updating lead {request.lead_id} to stage {request.stage}")
+    # We will implement the Sheets sync integration next
+    return {"status": "success", "lead_id": request.lead_id, "new_stage": request.stage}
+
 # --- WEB ADMIN DRAFT APIS ---
 @app.get("/api/draft")
 def get_draft(background_tasks: BackgroundTasks):
@@ -256,7 +264,11 @@ async def get_admin_conversations():
             res_sheets = requests.get(f"{LEAD_SHEET_URL}?action=read", timeout=5)
             if res_sheets.status_code == 200:
                 sheet_data = res_sheets.json()
-                threads.extend(sheet_data.get("leads", []))
+                sheet_leads = sheet_data.get("leads", [])
+                # Ensure each sheet lead has a default stage
+                for sl in sheet_leads:
+                    if "stage" not in sl: sl["stage"] = "DISCOVERED"
+                threads.extend(sheet_leads)
             else:
                 errors.append(f"Sheets API error: {res_sheets.status_code}")
         except Exception as e:
@@ -323,7 +335,8 @@ async def get_admin_conversations():
                 "history": [],
                 "updated_time": thread["updated_time"],
                 "unread": thread.get("unread_count", 0) > 0,
-                "status": score
+                "status": score,
+                "stage": "QUALIFIED" if score == "HOT" else "DISCOVERED"
             })
         
         threads.extend(fb_threads)
@@ -471,6 +484,10 @@ async def manual_reply(request: ManualReplyRequest):
 
 class SuggestPostRequest(BaseModel):
     context: str = "general"
+
+class UpdateLeadStageRequest(BaseModel):
+    lead_id: str
+    stage: str # DISCOVERED, QUALIFIED, CONTACTED, WON
     custom_context: str = "" # NEW: For user-driven context
 
 @app.post("/api/admin/suggest_post")

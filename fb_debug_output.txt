@@ -1,0 +1,29 @@
+--- 1. Testing /me ---
+Me Response: {
+  "error": {
+    "message": "Error validating access token: Session has expired on Thursday, 26-Mar-26 02:00:00 PDT. The current time is Thursday, 26-Mar-26 09:22:18 PDT.",
+    "type": "OAuthException",
+    "code": 190,
+    "error_subcode": 463,
+    "fbtrace_id": "AvUX9n4KCrAkX4JsMQO7ef3"
+  }
+}
+
+--- 2. Testing Scopes/Permissions ---
+Permissions: {
+  "error": {
+    "message": "Error validating access token: Session has expired on Thursday, 26-Mar-26 02:00:00 PDT. The current time is Thursday, 26-Mar-26 09:22:18 PDT.",
+    "type": "OAuthException",
+    "code": 190,
+    "error_subcode": 463,
+    "fbtrace_id": "ACCUd2nRYY8gZt8SCQYcl_R"
+  }
+}
+
+--- 3. Testing Conversations (/me/conversations) ---
+Conversations Count: 0
+❌ Conversations Error: Error validating access token: Session has expired on Thursday, 26-Mar-26 02:00:00 PDT. The current time is Thursday, 26-Mar-26 09:22:19 PDT.
+
+--- 4. Testing Feed (/me/feed) ---
+Feed Count: 0
+❌ Feed Error: Error validating access token: Session has expired on Thursday, 26-Mar-26 02:00:00 PDT. The current time is Thursday, 26-Mar-26 09:22:19 PDT.
