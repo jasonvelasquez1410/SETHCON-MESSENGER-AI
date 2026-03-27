@@ -39,7 +39,7 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 
 ## 📅 Pending Tasks / Next Steps
 
-1. **CRM Pipeline Integration**: Build a visual dashboard for "Conversion Stage" (e.g. Discovered -> Qualified -> Contacted -> Won).
+1. **CRM Pipeline Integration**: [COMPLETED] Visual Kanban-style dashboard for conversion stages.
 2. **Expand Client Configs**: Add more client-specific knowledge and branding to `clients.json` as the platform scales.
 3. **Refine AI Prompts**: Continuously tune the system prompts for the "Omni-Hunter" persona to improve lead conversion rates.
 
@@ -76,13 +76,12 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **Health Status UI**: Replaced static badges with dynamic, click-sensitive indicators. **Red "SESSION EXPIRED"** badge now appears when the token fails.
     - **"Click to Fix" Interactive Guide**: Added a modal UI with step-by-step instructions for generating a **Permanent System User Token**. 
     - **Cleanup**: Removed diagnostic scripts (`debug_fb_sync.py`, etc.) once the root cause was verified and fixed.
-    - **Build V22.2 (Gold Token Recovery & API Health Overhaul)**:
-    - **Token Restoration**: Restored lead visibility (41 threads verified) after fixing an overwrite bug in `api/index.py`.
-    - **Proactive Health Badges**: Added real-time health indicators for Meta Token and AI Status to the Admin Hub.
-    - **429 Quota Handling**: Implemented graceful error recovery for Gemini "Quota Exhausted" errors.
-    - **GitHub Deploy**: Pushed all core logic fixes to GitHub `main` branch.
-    - **PENDING**: User is currently generating a 60-day extended token via the "Access Token Tool".
-    - **Build ID Incremented**: Project version advanced to `SETHCON_OMNI_V22.2`.
+    - **2026-03-27 (Night)**:
+  - **Build V22.2 (CRM Pipeline & Gold Token Restoration)**:
+    - **Success**: Restored 60-day Page Access Token and verified lead visibility (41 threads).
+    - **CRM Pipeline**: Implemented a visual Kanban-style pipeline (Discovered, Qualified, Contacted, Won) in the Admin Hub.
+    - **AI Funneling**: Added automated stage tracking. AI now "promotes" leads to QUALIFIED automatically if sentiment is HOT.
+    - **Production Stability**: Removed all debug endpoints and pushed consolidated Build V22.2 to GitHub/Vercel.
 
 ## Current State & Next Steps
 

@@ -78,8 +78,9 @@ const App = () => {
         }
 
         const fetchConfig = async () => {
-            const admin = new URLSearchParams(window.location.search).get('admin');
-            const clientId = admin === 'secrethub' ? 'admin' : (params.get('client') || 'default');
+            const adminParams = new URLSearchParams(window.location.search);
+            const adminMode = adminParams.get('admin');
+            const clientId = adminMode === 'secrethub' ? 'admin' : (adminParams.get('client') || 'default');
             try {
                 const res = await fetch(`/api/config?client=${clientId}`);
                 const theme = await res.json();
@@ -87,7 +88,7 @@ const App = () => {
                 if (theme.last_event) setLastEvent(theme.last_event);
                 
                 // Diagnostic check for Page Token (will be empty if not set in Vercel)
-                if (admin === 'secrethub' && !theme.has_page_token) {
+                if (adminMode === 'secrethub' && !theme.has_page_token) {
                     console.warn("ADMIN WARNING: FB_PAGE_ACCESS_TOKEN is not set in Vercel Dashboard!");
                 }
                 document.title = `${(theme.business_name || theme.name)} - Demo`;
@@ -245,7 +246,7 @@ const App = () => {
             const res = await fetch('/api/admin/manual_reply', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ recipient_id: recipientId, instruction: instruction || "Reply professionaly" })
+                body: JSON.stringify({ recipient_id: threadId, instruction: instruction || "Reply professionaly" })
             });
             const data = await res.json();
             if (data.status === 'success') {
@@ -392,6 +393,18 @@ const App = () => {
             setIsLoading(false);
         }
     };
+
+    if (!clientConfig && view !== 'builder') {
+        return (
+            <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8fafc', fontFamily: 'Inter, sans-serif' }}>
+                <div style={{ textAlign: 'center' }}>
+                    <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite', margin: '0 auto 20px auto' }}></div>
+                    <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Initializing Omni-Hunter...</div>
+                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '8px' }}>Authenticating Sethcon Systems</div>
+                </div>
+            </div>
+        );
+    }
 
     if (view === 'admin') {
         return (
@@ -1213,7 +1226,7 @@ const App = () => {
                             ) : (
                                 <form onSubmit={sendMessage} style={styles.inputArea}>
                                     <input value={input} onChange={(e) => setInput(e.target.value)} placeholder="Type a message..." style={styles.input} disabled={isLoading} />
-                                    <button type="submit" style={{ ...styles.sendButton, backgroundColor: clientConfig.color, opacity: isLoading ? 0.6 : 1 }} disabled={isLoading}>✈️</button>
+                                    <button type="submit" style={{ ...styles.sendButton, backgroundColor: clientConfig?.color || '#0f172a', opacity: isLoading ? 0.6 : 1 }} disabled={isLoading}>✈️</button>
                                 </form>
                             )}
                         </div>
@@ -1224,7 +1237,7 @@ const App = () => {
                     <span style={styles.badge}>Voice Employee</span>
                     <h2 style={styles.h2}>AI Voice Employee</h2>
                     <div style={styles.imageContainer}>
-                        <img src={clientConfig.voice_avatar} style={{ ...styles.avatarMain, filter: isCalling ? 'grayscale(0)' : 'grayscale(1)' }} alt="AI" />
+                        <img src={clientConfig?.voice_avatar} style={{ ...styles.avatarMain, filter: isCalling ? 'grayscale(0)' : 'grayscale(1)' }} alt="AI" />
                         {isThinking && <div style={styles.thinkingOverlay}>{clientConfig.name} is thinking...</div>}
                     </div>
                     <button onClick={toggleCall} style={{ ...styles.callButton, backgroundColor: isCalling ? '#ef4444' : '#22c55e' }}>
