@@ -156,6 +156,11 @@ def log_lead_to_sheets(payload: dict):
         print(f"Error logging to sheets: {e}")
 
 # --- CONFIG ENDPOINT ---
+@app.get("/api/debug_token_suffix")
+async def debug_token_suffix():
+    token = os.getenv("FB_PAGE_ACCESS_TOKEN", "")
+    return {"suffix": token[-4:], "length": len(token)}
+
 @app.get("/api/config")
 async def get_config(client: str = "default"):
     """Returns the full theme and identity data for the frontend."""
