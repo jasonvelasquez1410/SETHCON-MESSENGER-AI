@@ -174,6 +174,7 @@ const App = () => {
             } catch (e) { }
             if (manual) setIsRefreshing(false);
         };
+        fetchConfig();
         fetchKeywords();
         fetchAllClients();
         fetchConversations();
