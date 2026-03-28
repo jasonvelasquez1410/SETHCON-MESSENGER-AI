@@ -10,10 +10,10 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-from datetime import datetime
+import datetime
 def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
-    return int(datetime.now().strftime("%Y%m%d"))
+    return int(datetime.datetime.now().strftime("%Y%m%d"))
 
 BUILD_ID = "SETHCON_OMNI_V24.0"  # Mobile PWA Overhaul
 CURRENT_DRAFT = None
@@ -243,17 +243,20 @@ async def update_lead_stage(request: UpdateLeadStageRequest):
 @app.get("/api/draft")
 def get_draft(background_tasks: BackgroundTasks):
     global CURRENT_DRAFT, CURRENT_IMAGE_SEED
-    # Ensure seed is always stable for the day if not explicitly set
-    if CURRENT_IMAGE_SEED == 12345 or CURRENT_IMAGE_SEED == 0:
-        CURRENT_IMAGE_SEED = get_daily_seed()
-        
-    if CURRENT_DRAFT is None:
-        # Proactively trigger today's theme suggestion in background if none exists
-        pillar, day_name = get_day_theme()
-        background_tasks.add_task(run_daily_marketing)
-        return {"draft": None, "status": "generating", "seed": CURRENT_IMAGE_SEED, "pillar": pillar}
-    pillar, _ = get_day_theme()
-    return {"draft": CURRENT_DRAFT, "status": "ready", "seed": CURRENT_IMAGE_SEED, "pillar": pillar}
+    try:
+        if CURRENT_IMAGE_SEED == 12345 or CURRENT_IMAGE_SEED == 0:
+            CURRENT_IMAGE_SEED = get_daily_seed()
+            
+        if CURRENT_DRAFT is None:
+            # Proactively trigger today's theme suggestion in background if none exists
+            pillar, day_name = get_day_theme()
+            background_tasks.add_task(run_daily_marketing)
+            return {"draft": None, "status": "generating", "seed": CURRENT_IMAGE_SEED, "pillar": pillar}
+        pillar, _ = get_day_theme()
+        return {"draft": CURRENT_DRAFT, "status": "ready", "seed": CURRENT_IMAGE_SEED, "pillar": pillar}
+    except Exception as e:
+        print(f"CRITICAL ERROR in get_draft: {e}")
+        return {"draft": f"System Error: {str(e)}", "status": "error", "seed": 0, "pillar": "error"}
 
 @app.get("/api/draft/image_keyword")
 async def get_image_keyword():
@@ -376,7 +379,7 @@ async def get_admin_conversations():
         
         # 3. MERGE RECENT FEED EVENTS (Comments/Engagement) as "Potential Leads"
         # This allows the Admin to see who commented and click "Follow-up" to DM them.
-        from datetime import datetime
+        # Note: redundant import removed for stability
         live_events = globals().get("LIVE_EVENTS", [])
         
         # 4. FETCH LIVE FEED COMMENTS (For persistence on Vercel restarts)
@@ -836,7 +839,7 @@ async def messenger_webhook(request: Request):
                             # This ensures they don't disappear when Vercel reboots.
                             if item == "comment" and verb == "add":
                                 log_lead_to_sheets({
-                                    "timestamp": datetime.now().isoformat(),
+                                    "timestamp": datetime.datetime.now().isoformat(),
                                     "client_name": sender_name,
                                     "contact_info": f"FB_ID: {event_data['sender_id']}",
                                     "website_url": f"Post: {value.get('post_id')}",
@@ -1185,7 +1188,7 @@ async def daily_marketing_cron(background_tasks: BackgroundTasks):
 
 def get_day_theme():
     """Maps the current day of the week to a SETHCON marketing pillar."""
-    day = datetime.now().strftime("%A")
+    day = datetime.datetime.now().strftime("%A")
     mapping = {
         "Monday": "25k_promo",    # AI & Innovation
         "Tuesday": "security",     # CCTV & Security
