@@ -9,6 +9,8 @@ import time
 
 load_dotenv()
 
+app = FastAPI()
+
 # --- GLOBAL ERROR HANDLER ---
 from fastapi.responses import JSONResponse
 @app.exception_handler(Exception)
@@ -138,7 +140,6 @@ class SuggestPostRequest(BaseModel):
     context: str
     custom_context: str = ""
 
-app = FastAPI()
 
 app.add_middleware(
     CORSMiddleware,
