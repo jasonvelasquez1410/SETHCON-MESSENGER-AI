@@ -15,7 +15,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_OMNI_V22"  # Lead Intelligence & Funnel Optimization
+BUILD_ID = "SETHCON_OMNI_V23"  # Secret Hub & Reliability Overhaul
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""

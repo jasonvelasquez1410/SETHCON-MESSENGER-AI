@@ -82,9 +82,15 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **CRM Pipeline**: Implemented a visual Kanban-style pipeline (Discovered, Qualified, Contacted, Won) in the Admin Hub.
     - **AI Funneling**: Added automated stage tracking. AI now "promotes" leads to QUALIFIED automatically if sentiment is HOT.
     - **Production Stability**: Removed all debug endpoints and pushed consolidated Build V22.2 to GitHub/Vercel.
+- **2026-03-28 (Morning)**:
+  - **Build V23 (Secret Hub & Reliability Overhaul)**:
+    - **FIX**: Resolved "Infinite Loading" hang on Secret Hub by removing blocking synchronous requests in `get_config`.
+    - **UI**: Added robust error handling and "Retry Connection" capability to the Admin loading screen.
+    - **Deployment**: Automatically pushed changes to GitHub for Vercel synchronization.
+    - **Build ID Incremented**: Updated to `SETHCON_OMNI_V23`.
 
 ## Current State & Next Steps
 
-- **Connectivity**: Local `.env` is updated with a temporary token. Vercel is waiting for the 60-day token from the user.
-- **Leads**: 40+ leads identified and ready for follow-up.
-- **Resume Point**: Paste the 60-day token into Vercel and then proceed with **CRM Pipeline (Kanban)**.
+- **Connectivity**: 60-day token is active and verified.
+- **Secret Hub**: Fixed and opening correctly.
+- **Resume Point**: Verify the live deployment of Build V23 and proceed with final Kanban data sync polishing.
