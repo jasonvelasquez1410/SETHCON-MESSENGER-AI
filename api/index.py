@@ -119,6 +119,15 @@ Once they provide contact info, silently extract data securely into this hidden 
 """
 # -----------------------------
 
+# --- MODELS ---
+class UpdateLeadStageRequest(BaseModel):
+    lead_id: str
+    stage: str
+
+class SuggestPostRequest(BaseModel):
+    context: str
+    custom_context: str = ""
+
 app = FastAPI()
 
 app.add_middleware(
@@ -179,19 +188,12 @@ async def get_config(client: str = "default"):
             "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
         }
         
-    # Real Token & API Health Check
+    # Token Status Check (Simple check to avoid blocking Graph API calls)
     token_status = "valid"
     if not fb_page_access_token:
         token_status = "missing"
-    else:
-        try:
-            # Quick check against /me
-            me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=2)
-            if me_res.status_code != 200:
-                token_status = "expired"
-        except Exception as e:
-            print(f"DEBUG: Token check error: {e}")
-            token_status = "error"
+    elif len(fb_page_access_token) < 20: 
+        token_status = "invalid"
     
     # Check Gemini Quota (Simple attempt)
     ai_status = "healthy"

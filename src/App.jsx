@@ -39,6 +39,7 @@ const App = () => {
     const [showTokenGuide, setShowTokenGuide] = useState(false); // NEW: Guide for permanent tokens
     const [viewMode, setViewMode] = useState('list'); // 'list' or 'pipeline' (CRM)
     const [updatingStage, setUpdatingStage] = useState(null); // ID of lead being updated
+    const [configError, setConfigError] = useState(null); // NEW: Track config loading failures
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -59,7 +60,14 @@ const App = () => {
         const adminMode = adminParams.get('admin');
         const clientId = adminMode === 'secrethub' ? 'admin' : (adminParams.get('client') || 'default');
         try {
-            const res = await fetch(`/api/config?client=${clientId}`);
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000); // 10s timeout
+            
+            const res = await fetch(`/api/config?client=${clientId}`, { signal: controller.signal });
+            clearTimeout(timeoutId);
+            
+            if (!res.ok) throw new Error(`Server returned ${res.status}: ${res.statusText}`);
+            
             const theme = await res.json();
             setClientConfig(theme);
             if (theme.last_event) setLastEvent(theme.last_event);
@@ -78,6 +86,7 @@ const App = () => {
             }]);
         } catch (err) {
             console.error("Failed to fetch config:", err);
+            setConfigError(err.message);
         }
     };
 
@@ -398,10 +407,26 @@ const App = () => {
     if (!clientConfig && view !== 'builder') {
         return (
             <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f8fafc', fontFamily: 'Inter, sans-serif' }}>
-                <div style={{ textAlign: 'center' }}>
-                    <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite', margin: '0 auto 20px auto' }}></div>
-                    <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Initializing Omni-Hunter...</div>
-                    <div style={{ fontSize: '12px', color: '#64748b', marginTop: '8px' }}>Authenticating Sethcon Systems</div>
+                <div style={{ textAlign: 'center', maxWidth: '400px', padding: '20px' }}>
+                    {configError ? (
+                        <>
+                            <div style={{ fontSize: '48px', marginBottom: '20px' }}>⚠️</div>
+                            <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#be123c', marginBottom: '10px' }}>Connection Error</div>
+                            <div style={{ fontSize: '14px', color: '#64748b', marginBottom: '20px' }}>{configError}</div>
+                            <button 
+                                onClick={() => { setConfigError(null); fetchConfig(); }}
+                                style={{ padding: '10px 20px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}
+                            >
+                                🔄 Retry Connection
+                            </button>
+                        </>
+                    ) : (
+                        <>
+                            <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite', margin: '0 auto 20px auto' }}></div>
+                            <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Initializing Omni-Hunter...</div>
+                            <div style={{ fontSize: '12px', color: '#64748b', marginTop: '8px' }}>Authenticating Sethcon Systems</div>
+                        </>
+                    )}
                 </div>
             </div>
         );
