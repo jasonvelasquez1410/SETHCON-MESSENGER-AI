@@ -15,7 +15,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_OMNI_V23"  # Secret Hub & Reliability Overhaul
+BUILD_ID = "SETHCON_OMNI_V24.0"  # Mobile PWA Overhaul
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
@@ -119,11 +119,8 @@ Once they provide contact info, silently extract data securely into this hidden 
 """
 # -----------------------------
 
-# --- MODELS ---
-class UpdateLeadStageRequest(BaseModel):
-    lead_id: str
-    stage: str
 
+# --- MODELS ---
 class SuggestPostRequest(BaseModel):
     context: str
     custom_context: str = ""
@@ -206,6 +203,7 @@ async def get_config(client: str = "default"):
     return {
         **final_config, 
         "id": client, 
+        "version": BUILD_ID,
         "has_page_token": bool(fb_page_access_token), 
         "token_status": token_status, 
         "ai_status": ai_status, 
@@ -221,9 +219,24 @@ async def get_live_events():
 # --- CRM PIPELINE APIS ---
 @app.post("/api/admin/update_lead_stage")
 async def update_lead_stage(request: UpdateLeadStageRequest):
-    """Updates the stage of a lead. Currently in-memory, will sync with Sheets."""
+    """Updates the stage of a lead. Syncs with Google Sheets for sheet_leads."""
     print(f"DEBUG: Updating lead {request.lead_id} to stage {request.stage}")
-    # We will implement the Sheets sync integration next
+    
+    if request.lead_id.startswith("sheet_"):
+        try:
+            row_index = request.lead_id.replace("sheet_", "")
+            if LEAD_SHEET_URL:
+                sync_url = f"{LEAD_SHEET_URL}?action=update_stage&row_index={row_index}&stage={request.stage}"
+                res = requests.get(sync_url, timeout=5)
+                if res.status_code == 200:
+                    return {"status": "success", "lead_id": request.lead_id, "new_stage": request.stage}
+                else:
+                    return {"status": "error", "message": f"Sheets API error: {res.status_code}"}
+        except Exception as e:
+            return {"status": "error", "message": str(e)}
+            
+    # For FB leads, stage is currently transient or heuristic. 
+    # Proper persistence would require a database like Supabase/SQLite.
     return {"status": "success", "lead_id": request.lead_id, "new_stage": request.stage}
 
 # --- WEB ADMIN DRAFT APIS ---
@@ -235,10 +248,12 @@ def get_draft(background_tasks: BackgroundTasks):
         CURRENT_IMAGE_SEED = get_daily_seed()
         
     if CURRENT_DRAFT is None:
-        # Proactively trigger a suggestion in background if none exists
-        background_tasks.add_task(suggest_post, SuggestPostRequest(context="25k_promo"))
-        return {"draft": None, "status": "generating", "seed": CURRENT_IMAGE_SEED}
-    return {"draft": CURRENT_DRAFT, "status": "ready", "seed": CURRENT_IMAGE_SEED}
+        # Proactively trigger today's theme suggestion in background if none exists
+        pillar, day_name = get_day_theme()
+        background_tasks.add_task(run_daily_marketing)
+        return {"draft": None, "status": "generating", "seed": CURRENT_IMAGE_SEED, "pillar": pillar}
+    pillar, _ = get_day_theme()
+    return {"draft": CURRENT_DRAFT, "status": "ready", "seed": CURRENT_IMAGE_SEED, "pillar": pillar}
 
 @app.get("/api/draft/image_keyword")
 async def get_image_keyword():
@@ -637,7 +652,7 @@ async def chat(request: ChatRequest):
         used_model = None
 
         if request.client_id == "admin":
-            dynamic_prompt = "You are the SETHCON Omni AI. You are talking directly to your creators: Jason, Sir Ram, and Mam Kristine in the Admin Portal. They will ask you to write or rewrite Facebook marketing posts. When generating or rewriting a post, YOU MUST follow this format:\n1. Wrap the post text in <draft> and </draft> tags.\n2. Wrap a short 2-3 word image search keyword in <image_keyword> and </image_keyword> tags (e.g. <image_keyword>solar home</image_keyword>).\n3. Wrap a detailed DALL-E image prompt in <image_prompt> and </image_prompt> tags.\n\nBe helpful, concise, and ready to revise."
+            dynamic_prompt = "You are the SETHCON Omni AI. You are talking directly to your creators: Jason, Sir Ram, and Mam Kristine in the Admin Portal. They are non-technical experts. When asked to write or rewrite Facebook marketing posts, follow these rules STICKLY:\n1. Provide a friendly, professional greeting to Jason, Sir Ram, and Mam Kristine.\n2. Internally use <draft>...</draft> tags for the post content, <image_keyword>...</image_keyword> for the keyword, and <image_prompt>...</image_prompt> for the DALL-E prompt.\n3. DO NOT mention these technical tags (like <draft> or <image_prompt>) in your visible message to them. Just say 'I have updated the draft for you' or similar.\n4. Be helpful, concise, and focused on marketing success."
         else:
             dynamic_prompt = get_system_prompt(request.client_id)
         
@@ -1164,19 +1179,43 @@ async def health():
 @app.get("/api/cron/marketing")
 async def daily_marketing_cron(background_tasks: BackgroundTasks):
     """Triggered daily by Vercel Cron to generate a post draft."""
-    group_id = os.getenv("MARKETING_GROUP_ID") or globals().get("MARKETING_GROUP_ID")
-    if not group_id:
-        print("CRITICAL: MARKETING_GROUP_ID not set. Cannot run daily cron.")
-        return {"status": "error", "message": "MARKETING_GROUP_ID not set"}
+    # Note: group_id is no longer strictly used for alerts, but we keep it for cron compatibility
+    background_tasks.add_task(run_daily_marketing)
+    return {"status": "cron_started", "message": "Today's theme is being generated."}
 
-    background_tasks.add_task(run_daily_marketing, group_id)
-    return {"status": "cron_started"}
+def get_day_theme():
+    """Maps the current day of the week to a SETHCON marketing pillar."""
+    day = datetime.datetime.now().strftime("%A")
+    mapping = {
+        "Monday": "25k_promo",    # AI & Innovation
+        "Tuesday": "security",     # CCTV & Security
+        "Wednesday": "it_solutions", # IT Solutions
+        "Thursday": "cabling",     # Structured Cabling
+        "Friday": "hr_services",   # HR & Staffing
+        "Saturday": "trending",    # Trending Tech
+        "Sunday": "general"        # Omni Excellence
+    }
+    return mapping.get(day, "25k_promo"), day
 
-async def run_daily_marketing(group_id: str):
-    """Background task to generate and send the daily post."""
+async def run_daily_marketing(group_id: str = None):
+    """Background task to generate the theme of the day."""
     globals()['CURRENT_DRAFT'] = None
-    prompt = "Write a professional, high-converting Facebook post for SETHCON Technologies Corp. Focus randomly on either our ₱25k AI Chatbots OR our Security Systems. Include emojis, a call to action asking them to message us, and hashtags like #SETHCON. Return ONLY the post content."
+    pillar, day_name = get_day_theme()
+    
+    context_prompts = {
+        "25k_promo": "our \u20b125,000 AI Business Agent Flagship promo...",
+        "security": "SETHCON's Advanced CCTV & Security Systems (Smart Monitoring, Biometrics)...",
+        "it_solutions": "our professional IT Solutions (Server, Network, Infrastructure Consulting)...",
+        "cabling": "our professional Structured Cabling (Fiber Optics, New Construction Data Centers)...",
+        "hr_services": "SETHCON's professional HR Management & Recruitment Staffing Services...",
+        "trending": "current IT and AI trends relevant to businesses in Philippines...",
+        "general": "SETHCON's overall excellence in AI, Security, and IT Infrastructure."
+    }
+    focus = context_prompts.get(pillar, "SETHCON expertise")
+    
+    prompt = f"Today is {day_name}. Write a professional, high-converting Facebook post for SETHCON Technologies Corp focused on {focus}. Include emojis, a call to action, and hashtags like #SETHCON. Return ONLY the post text."
     draft = await get_ai_response(prompt)
     globals()['CURRENT_DRAFT'] = draft
     
-    send_messenger_message(group_id, f"⏰ **DAILY MARKETING ALARM!**\n\nGood morning team! Here is my idea for today's Facebook post:\n\n📝 **DRAFT:**\n{draft}\n\n👉 Reply 'Approve' to publish this immediately, or ask me for changes.")
+    print(f"DEBUG: Daily theme '{pillar}' for {day_name} generated and stored in CURRENT_DRAFT.")
+    # No longer sending to group_id as requested by user.

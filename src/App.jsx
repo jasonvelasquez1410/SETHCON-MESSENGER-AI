@@ -37,6 +37,7 @@ const App = () => {
     const [leadFilter, setLeadFilter] = useState('all'); // NEW: For filtering leads (all, message, comment, sheet)
     const [tokenStatus, setTokenStatus] = useState('valid'); // NEW: valid, expired, missing, permission_denied
     const [showTokenGuide, setShowTokenGuide] = useState(false); // NEW: Guide for permanent tokens
+    const [showMobileGuide, setShowMobileGuide] = useState(false); // NEW: Guide for mobile
     const [viewMode, setViewMode] = useState('list'); // 'list' or 'pipeline' (CRM)
     const [updatingStage, setUpdatingStage] = useState(null); // ID of lead being updated
     const [configError, setConfigError] = useState(null); // NEW: Track config loading failures
@@ -135,11 +136,9 @@ const App = () => {
             try {
                 const res = await fetch('/api/draft');
                 const data = await res.json();
-                if (data.draft) {
-                    setDraftContent(data.draft);
-                    setIsLoading(false);
-                }
+                if (data.draft) setDraftContent(data.draft);
                 if (data.seed) setImageSeed(data.seed);
+                if (data.pillar && !selectedPillar) setSelectedPillar(data.pillar);
             } catch (e) { }
         };
         const fetchEvents = async () => {
@@ -264,7 +263,12 @@ const App = () => {
                 if (window.refreshLeads) window.refreshLeads();
             } else {
                 const errorMsg = data.error || (data.fb_response?.error?.message) || "Unknown Error";
-                alert(`❌ FAILED: ${errorMsg}`);
+                // Enhanced check for the (#10) Window error
+                if (errorMsg.includes("24 hours") || errorMsg.includes("policy") || errorMsg.includes("window") || errorMsg.includes("100")) {
+                    alert(`⚠️ FACEBOOK LIMIT: ${errorMsg}\n\nThis lead is older than 24 hours. Facebook blocks automated replies for old leads unless you have App Review approval.\n\nACTION: Please reply to this user manually using the Facebook Business Suite app instead.`);
+                } else {
+                    alert(`❌ FAILED: ${errorMsg}`);
+                }
             }
         } catch (e) { alert("Failed to send reply: " + e.message); }
         setReplyingTo(null);
@@ -437,9 +441,12 @@ const App = () => {
     if (view === 'admin') {
         return (
             <div style={{ backgroundColor: '#f0fdf4', minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: 'Inter, sans-serif' }}>
-                <header style={{ backgroundColor: '#065f46', color: 'white', padding: '15px 30px', fontWeight: 'bold', fontSize: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <header className="admin-header" style={{ backgroundColor: '#065f46', color: 'white', padding: '15px 30px', fontWeight: 'bold', fontSize: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
-                        <div>🛡️ SETHCON Admin Hub</div>
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                            <div>🛡️ SETHCON Admin Hub</div>
+                            <div style={{ fontSize: '9px', fontWeight: 'normal', opacity: 0.7 }}>Build: {clientConfig?.version || 'V24'}</div>
+                        </div>
                         <div style={{ display: 'flex', gap: '8px' }}>
                             <div style={{ fontSize: '11px', backgroundColor: clientConfig?.has_page_token ? '#10b981' : '#ef4444', color: 'white', padding: '2px 8px', borderRadius: '4px' }}>
                                 {clientConfig?.has_page_token ? '● FB Connected' : '○ FB Disconnected'}
@@ -464,19 +471,22 @@ const App = () => {
                         </select>
                         <div style={{ fontSize: '14px', fontWeight: 'normal' }}>Live Control Panel</div>
                     </div>
+                    <button 
+                        onClick={() => setShowMobileGuide(true)}
+                        style={{ padding: '6px 12px', backgroundColor: '#fbbf24', color: '#78350f', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                    >📱 Use as Mobile App</button>
                 </header>
                 
-                <div style={{ display: 'flex', flex: 1, padding: '20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
+                <div className="admin-main-container" style={{ display: 'flex', flex: 1, padding: '20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
                     {/* Left: Draft Preview */}
                     <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column' }}>
                         <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '20px', color: '#064e3b', display: 'flex', alignItems: 'center', gap: '10px' }}>
                             <span>📝 Final Post Preview</span>
                             <span style={{ fontSize: '12px', backgroundColor: draftContent ? '#dcfce7' : '#fef3c7', color: draftContent ? '#166534' : '#92400e', padding: '4px 8px', borderRadius: '99px', fontWeight: 'normal' }}>
-                                {draftContent ? 'Ready to Publish' : 'Omni Drafting...'}
+                                {draftContent ? 'Ready to Publish' : '✨ AI Strategy in Progress...'}
                             </span>
                         </h2>
                         
-                        {/* THE VISUAL PREVIEW BOX */}
                         {/* THE VISUAL PREVIEW BOX */}
                         <div style={{ backgroundColor: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px', overflow: 'hidden', marginBottom: '20px', position: 'relative' }}>
                             {/* TEXT DRAFT (Shows first) */}
@@ -486,7 +496,7 @@ const App = () => {
                                 ) : (
                                     <div style={{ textAlign: 'center', padding: '20px' }}>
                                         <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '30px', height: '30px', animation: 'spin 1s linear infinite', margin: '0 auto 10px auto' }}></div>
-                                        <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Omni is writing your technical marketing copy...</span>
+                                        <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Omni is preparing today's {new Date().toLocaleDateString('en-US', { weekday: 'long' })} focus draft...</span>
                                     </div>
                                 )}
                             </div>
@@ -586,8 +596,11 @@ const App = () => {
 
                          {/* MARKETING STRATEGY HUB */}
                         <div style={{ marginTop: '5px', padding: '15px', backgroundColor: '#fdfcfe', border: '1px solid #e9d5ff', borderRadius: '12px', marginBottom: '15px' }}>
-                            <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#7e22ce', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                                🎯 MARKETING STRATEGY HUB (Select Pillar)
+                            <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#7e22ce', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <span>🎯 MARKETING STRATEGY HUB</span>
+                                <span style={{ fontSize: '10px', backgroundColor: '#faf5ff', padding: '2px 8px', borderRadius: '10px', border: '1px solid #d8b4fe' }}>
+                                    📅 Schedule: {new Date().toLocaleDateString('en-US', { weekday: 'long' })} Focus
+                                </span>
                             </div>
                             
                             {/* CUSTOM CONTEXT INPUT */}
@@ -602,12 +615,12 @@ const App = () => {
                             </div>
 
                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
-                                <button onClick={() => handleSuggestPost('25k_promo')} style={{ ...styles.pillarBtn, border: selectedPillar === '25k_promo' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === '25k_promo' ? '#f5f3ff' : 'white' }}>🤖 AI & Tech</button>
-                                <button onClick={() => handleSuggestPost('security')} style={{ ...styles.pillarBtn, border: selectedPillar === 'security' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'security' ? '#f5f3ff' : 'white' }}>🛡️ Security</button>
-                                <button onClick={() => handleSuggestPost('it_solutions')} style={{ ...styles.pillarBtn, border: selectedPillar === 'it_solutions' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'it_solutions' ? '#f5f3ff' : 'white' }}>🔌 IT Solutions</button>
-                                <button onClick={() => handleSuggestPost('cabling')} style={{ ...styles.pillarBtn, border: selectedPillar === 'cabling' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'cabling' ? '#f5f3ff' : 'white' }}>🏗️ Cabling</button>
-                                <button onClick={() => handleSuggestPost('hr_services')} style={{ ...styles.pillarBtn, border: selectedPillar === 'hr_services' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'hr_services' ? '#f5f3ff' : 'white' }}>👔 HR Services</button>
-                                <button onClick={() => handleSuggestPost('trending')} style={{ ...styles.pillarBtn, border: selectedPillar === 'trending' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'trending' ? '#f5f3ff' : 'white' }}>🔥 Trending</button>
+                                <button onClick={() => handleSuggestPost('25k_promo')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === '25k_promo' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === '25k_promo' ? '#f5f3ff' : 'white' }}>🤖 AI & Tech</button>
+                                <button onClick={() => handleSuggestPost('security')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'security' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'security' ? '#f5f3ff' : 'white' }}>🛡️ CCTV & Security</button>
+                                <button onClick={() => handleSuggestPost('it_solutions')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'it_solutions' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'it_solutions' ? '#f5f3ff' : 'white' }}>🔌 IT Solutions</button>
+                                <button onClick={() => handleSuggestPost('cabling')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'cabling' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'cabling' ? '#f5f3ff' : 'white' }}>🏗️ Cabling</button>
+                                <button onClick={() => handleSuggestPost('hr_services')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'hr_services' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'hr_services' ? '#f5f3ff' : 'white' }}>👔 HR Services</button>
+                                <button onClick={() => handleSuggestPost('trending')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'trending' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'trending' ? '#f5f3ff' : 'white' }}>🔥 Trending</button>
                             </div>
                         </div>
                         
@@ -623,7 +636,7 @@ const App = () => {
                     </div>
 
                     {/* Right: Chat UI */}
-                    <div style={{ width: '100%', maxWidth: '400px', flexGrow: 1, minHeight: '500px', flexShrink: 0, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                    <div className="admin-chat-container" style={{ width: '100%', maxWidth: '400px', flexGrow: 1, minHeight: '500px', flexShrink: 0, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                         <div style={{ backgroundColor: '#0f172a', color: 'white', padding: '15px', fontWeight: 'bold', textAlign: 'center', fontSize: '16px' }}>
                             🤖 Omni Command Chat
                         </div>
@@ -646,10 +659,11 @@ const App = () => {
                 </div>
 
                 {/* BOTTOM ROW: LEAD INBOX & ENGAGEMENT */}
-                <div style={{ display: 'flex', padding: '0 20px 20px 20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
+                <div className="admin-main-container" style={{ display: 'flex', padding: '0 20px 20px 20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
+                    
                     
                     {/* LEFT: TARGETED LEAD INBOX */}
-                    <div style={{ flex: 1.5, backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', minWidth: '400px' }}>
+                    <div className="admin-lead-tracker" style={{ flex: 1.5, backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', minWidth: '400px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
                             <h2 style={{ fontSize: '18px', display: 'flex', alignItems: 'center', gap: '10px', color: '#1e293b', margin: 0 }}>📥 Unified Lead Tracker <span style={{ fontSize: '12px', padding: '2px 10px', backgroundColor: '#dbeafe', color: '#1e40af', borderRadius: '20px' }}>{conversations.length} identified</span></h2>
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
@@ -853,7 +867,21 @@ const App = () => {
                                                         <div style={{ fontSize: '11px', color: '#94a3b8' }}>ID: {thread.customer_id} <button onClick={() => { navigator.clipboard.writeText(thread.customer_id); alert("ID Copied!"); }} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>📋</button></div>
                                                     </div>
                                                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '5px' }}>
-                                                        <div style={{ fontSize: '10px', color: '#94a3b8' }}>{new Date(thread.updated_time).toLocaleDateString()}</div>
+                                                        <div style={{ fontSize: '10px', color: '#94a3b8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                            {new Date(thread.updated_time).toLocaleDateString()}
+                                                            {(() => {
+                                                                const lastInteraction = new Date(thread.updated_time);
+                                                                const hoursSince = (new Date() - lastInteraction) / (1000 * 60 * 60);
+                                                                if (hoursSince > 24) {
+                                                                    return (
+                                                                        <span title="Facebook 24h Window Expired. Use Business Suite app to reply." style={{ cursor: 'help' }}>
+                                                                            ⚠️ <span style={{ color: '#ef4444', fontWeight: '800', backgroundColor: '#fee2e2', padding: '1px 5px', borderRadius: '4px' }}>EXPIRED</span>
+                                                                        </span>
+                                                                    );
+                                                                }
+                                                                return <span style={{ color: '#10b981', fontWeight: 'bold' }}>● Active</span>;
+                                                            })()}
+                                                        </div>
                                                         <div style={{ display: 'flex', gap: '5px' }}>
                                                             {thread.status && (
                                                                 <div style={{ 
@@ -921,6 +949,18 @@ const App = () => {
                                                     </div>
             
                                                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', width: '100%' }}>
+                                                        {(() => {
+                                                            const lastInteraction = new Date(thread.updated_time);
+                                                            const hoursSince = (new Date() - lastInteraction) / (1000 * 60 * 60);
+                                                            if (hoursSince > 24) {
+                                                                return (
+                                                                    <div style={{ width: '100%', padding: '6px 10px', backgroundColor: '#fff7ed', border: '1px solid #ffedd5', borderRadius: '6px', fontSize: '10px', color: '#9a3412', marginBottom: '5px', fontWeight: 'bold' }}>
+                                                                        ⚠️ 24h WINDOW EXPIRED: Automated replies will likely fail. Please use FB Business Suite.
+                                                                    </div>
+                                                                );
+                                                            }
+                                                            return null;
+                                                        })()}
                                                         <button 
                                                             onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting acknowledging their interest")}
                                                             disabled={replyingTo === thread.customer_id}
@@ -976,9 +1016,12 @@ const App = () => {
 
                         {/* MANUAL TARGET ADDITION */}
                         <div style={{ marginTop: '20px', paddingTop: '15px', borderTop: '1px dashed #e2e8f0' }}>
-                            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#64748b', marginBottom: '8px', display: 'block' }}>
+                            <label style={{ fontSize: '12px', fontWeight: 'bold', color: '#64748b', marginBottom: '4px', display: 'block' }}>
                                 🎯 Direct ID Entry (For buried leads)
                             </label>
+                            <div style={{ fontSize: '10px', color: '#94a3b8', marginBottom: '8px' }}>
+                                Note: Only works for active threads (within 24h). For older leads, use official Meta apps.
+                            </div>
                             <div style={{ display: 'flex', gap: '8px' }}>
                                 <input 
                                     id="manual-id"
@@ -1008,7 +1051,7 @@ const App = () => {
                     </div>
 
                     {/* RIGHT: ENGAGEMENT MONITOR */}
-                    <div style={{ flex: 1, backgroundColor: '#0f172a', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', color: 'white', minWidth: '350px' }}>
+                    <div className="admin-monitor" style={{ flex: 1, backgroundColor: '#0f172a', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', color: 'white', minWidth: '350px' }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
                             <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'white', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <span style={{ width: '8px', height: '8px', backgroundColor: '#ef4444', borderRadius: '50%', display: 'inline-block' }}></span>

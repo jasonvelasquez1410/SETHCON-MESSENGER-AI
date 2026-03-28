@@ -74,7 +74,7 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
   - **Build V22.1 (Lead Sync Health Overhaul)**:
     - **Proactive Token Monitoring**: Backend now performs real-time validation against `/me` to detect session expiry (OAuth 190).
     - **Health Status UI**: Replaced static badges with dynamic, click-sensitive indicators. **Red "SESSION EXPIRED"** badge now appears when the token fails.
-    - **"Click to Fix" Interactive Guide**: Added a modal UI with step-by-step instructions for generating a **Permanent System User Token**. 
+    - **"Click to Fix" Interactive Guide**: Added a modal UI with step-by-step instructions for generating a **Permanent System User Token**.
     - **Cleanup**: Removed diagnostic scripts (`debug_fb_sync.py`, etc.) once the root cause was verified and fixed.
     - **2026-03-27 (Night)**:
   - **Build V22.2 (CRM Pipeline & Gold Token Restoration)**:
@@ -97,3 +97,33 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 - **Secret Hub**: Fixed and opening correctly.
 - **Messaging**: 7-day manual reply window enabled via `HUMAN_AGENT` tag.
 - **Resume Point**: Verify the live deployment of Build V23 and proceed with final Kanban data sync polishing.
+- **2026-03-28 (Afternoon)**:
+  - **Build V23.1 (Kanban Sync & Fixes)**:
+    - **FIX**: Resolved 500 error on `/api/draft` by correcting background task function call.
+    - **SYNC**: Implemented `update_stage` in `google_apps_script.js` and `api/index.py`. Kanban stage changes now persist to the Google Sheet.
+    - **UI**: Added "Build: SETHCON_OMNI_V23" display to the Admin header for verification.
+    - **CLEANUP**: Removed redundant Pydantic models in `api/index.py`.
+- **2026-03-28 (Night)**:
+  - **Build V23.2 (Policy UX Overhaul)**:
+    - **UI**: Added proactive warning box for leads older than 24 hours ("Expired").
+    - **ERROR**: Updated manual reply handler to catch "(#10) Window" errors specifically and provide manual action advice.
+    - **VISUAL**: Enhanced "EXPIRED" badge with a red warning theme for better visibility.
+    - **DOCS**: Updated Direct ID Entry with 24h window reminders.
+    - **Build ID**: Project version advanced to `SETHCON_OMNI_V23.2`.
+- **2026-03-28 (Late Night)**:
+  - **Build V24.0 (Mobile PWA Overhaul)**:
+    - **PWA**: Verified manifest and service worker. App is now "installable" on iOS and Android.
+    - **UI**: Added a "Mobile App Guide" with instructions for home screen installation.
+    - **RESPONSIVE**: Implemented media queries and CSS classes to stack Hub components vertically on mobile devices.
+    - **LAYOUT**: Optimized header and container padding for small screens.
+    - **Build ID**: Project version advanced to `SETHCON_OMNI_V24.0`.
+- **2026-03-28 (Night)**:
+  - **7-Day Marketing Schedule**:
+    - **BACKEND**: Implemented `get_day_theme()` logic for a fixed Mon-Sun cycle (AI, CCTV, IT, Cabling, HR, Trending, General).
+    - **CRON**: Daily draft generation now populates `CURRENT_DRAFT` directly without Messenger alerts.
+    - **UI**: Renamed "Security" pillar to "CCTV & Security" and added a "Today's Theme" schedule indicator.
+  - **Marketing Hub UX Polish**:
+    - **Back-end AI**: Refined the `admin` system prompt to prevent the AI from mentioning technical `<draft>` tags in the chat.
+    - **Automation**: Updated `/api/draft` to automatically trigger the correct 7-day theme generation on first visit.
+    - **Frontend**: Improved 'loading' states to be more descriptive (e.g., "Preparing today's Saturday focus...").
+    - **Sync**: Automated highlighting of the current day's pillar button in the Strategy Hub.
