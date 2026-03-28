@@ -472,22 +472,30 @@ async def manual_reply(request: ManualReplyRequest):
         
         # 2. Send via Facebook Graph API
         if is_comment:
-            # PUBLIC REPLY FIRST (So Kristine and others see it on the page)
+            # PUBLIC REPLY FIRST
             public_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/comments"
             public_payload = {
                 "message": ai_reply,
                 "access_token": fb_page_access_token
             }
-            print(f"DEBUG FB: Sending Public Reply to comment {request.recipient_id}")
             res = requests.post(public_url, data=public_payload)
             
-            # PRIVATE REPLY SECOND (DM follow-up)
+            # PRIVATE REPLY SECOND
             private_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/private_replies"
-            print(f"DEBUG FB: Sending Private Reply for comment {request.recipient_id}")
             requests.post(private_url, data=public_payload)
         else:
-            send_messenger_message(request.recipient_id, ai_reply)
-            res = None # Messenger helper handled it
+            # Use HUMAN_AGENT tag for manual replies to bypass 24h window (up to 7 days)
+            res_data = send_messenger_message(
+                request.recipient_id, 
+                ai_reply, 
+                messaging_type="MESSAGE_TAG", 
+                tag="HUMAN_AGENT"
+            )
+            # Create a mock response object for compatibility
+            class MockResponse:
+                def __init__(self, data): self.data = data; self.status_code = 200
+                def json(self): return self.data
+            res = MockResponse(res_data)
             
         print(f"DEBUG: AI Reply generated (first 50 chars): {ai_reply[:50]}...")
         
@@ -1116,7 +1124,7 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
     print(f"CRITICAL: All Gemini models failed for Messenger: {last_error}")
     return "I'm sorry, I'm having trouble processing your request. Please try again later."
 
-def send_messenger_message(recipient_id: str, message_text: str):
+def send_messenger_message(recipient_id: str, message_text: str, messaging_type: str = "RESPONSE", tag: str = None):
     """Sends a message back to the user via Facebook Send API."""
     print(f"DEBUG: Attempting to send Messenger reply to {recipient_id}")
     url = "https://graph.facebook.com/v19.0/me/messages"
@@ -1125,9 +1133,13 @@ def send_messenger_message(recipient_id: str, message_text: str):
         "Content-Type": "application/json"
     }
     payload = {
+        "messaging_type": messaging_type,
         "recipient": {"id": recipient_id},
         "message": {"text": message_text}
     }
+    if tag:
+        payload["tag"] = tag
+
     try:
         response = requests.post(url, headers=headers, json=payload)
         print(f"DEBUG: FB API status: {response.status_code}")
