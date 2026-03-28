@@ -86,6 +86,7 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
   - **Build V23 (Secret Hub & Reliability Overhaul)**:
     - **FIX**: Resolved "Infinite Loading" hang on Secret Hub by removing blocking synchronous requests in `get_config`.
     - **UI**: Added robust error handling and "Retry Connection" capability to the Admin loading screen.
+    - **Manual Reply Overhaul**: Implemented **`HUMAN_AGENT` Tagging**. Manual replies now bypass the Facebook 24-hour window, allowing responses up to **7 days** after a lead's last message.
     - **Deployment**: Automatically pushed changes to GitHub for Vercel synchronization.
     - **Build ID Incremented**: Updated to `SETHCON_OMNI_V23`.
 
@@ -93,4 +94,5 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 
 - **Connectivity**: 60-day token is active and verified.
 - **Secret Hub**: Fixed and opening correctly.
+- **Messaging**: 7-day manual reply window enabled via `HUMAN_AGENT` tag.
 - **Resume Point**: Verify the live deployment of Build V23 and proceed with final Kanban data sync polishing.

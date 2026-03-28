@@ -925,50 +925,52 @@ const App = () => {
                                                         {thread.type === 'comment' ? '💬 Comment' : '✉️ Message'}
                                                     </div>
             
-                                                    <button 
-                                                        onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting acknowledging their interest")}
-                                                        disabled={replyingTo === thread.customer_id}
-                                                        style={{ padding: '6px 12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
-                                                    >🎯 Follow-up</button>
-                                                    
-                                                    <button 
-                                                        onClick={() => handleManualReply(thread.customer_id, "Ask for their business type and specific technical needs to provide a custom quote")}
-                                                        disabled={replyingTo === thread.customer_id}
-                                                        style={{ padding: '6px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
-                                                    >💬 Direct Message</button>
-            
-                                                    <button 
-                                                        onClick={() => handleManualReply(thread.customer_id, "Explain our AI Business Agent 25k PHP Flagship promo and ask if they want a demo")}
-                                                        disabled={replyingTo === thread.customer_id}
-                                                        style={{ padding: '6px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
-                                                    >🚀 Engage (Promo)</button>
-                                                    
-                                                    {thread.type === 'comment' && (
+                                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', width: '100%' }}>
                                                         <button 
-                                                            onClick={() => handleManualReply(thread.customer_id, "Send a private direct message thanking them for their comment on our post and offering a consultative demo or quote for SETHCON services.")}
+                                                            onClick={() => handleManualReply(thread.customer_id, "Send a consultative follow-up greeting acknowledging their interest")}
                                                             disabled={replyingTo === thread.customer_id}
-                                                            style={{ padding: '6px 12px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
-                                                        >📩 Private Reply</button>
-                                                    )}
-                                                    
-                                                    <div style={{ flex: 1, minWidth: '150px' }}>
-                                                        <input 
-                                                            id={`instr-${thread.customer_id}`}
-                                                            type="text" 
-                                                            placeholder="Custom Instruction..." 
-                                                            style={{ width: '100%', fontSize: '11px', padding: '6px 10px', borderRadius: '6px', border: '1px solid #cbd5e1' }}
-                                                        />
+                                                            style={{ padding: '6px 12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                                        >🎯 Follow-up</button>
+                                                        
+                                                        <button 
+                                                            onClick={() => handleManualReply(thread.customer_id, "Ask for their business type and specific technical needs to provide a custom quote")}
+                                                            disabled={replyingTo === thread.customer_id}
+                                                            style={{ padding: '6px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                                        >💬 DM</button>
+                
+                                                        <button 
+                                                            onClick={() => handleManualReply(thread.customer_id, "Explain our AI Business Agent 25k PHP Flagship promo and ask if they want a demo")}
+                                                            disabled={replyingTo === thread.customer_id}
+                                                            style={{ padding: '6px 12px', backgroundColor: '#10b981', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                                        >🚀 Promo</button>
+                                                        
+                                                        {thread.type === 'comment' && (
+                                                            <button 
+                                                                onClick={() => handleManualReply(thread.customer_id, "Send a private direct message thanking them for their comment on our post and offering a consultative demo or quote for SETHCON services.")}
+                                                                disabled={replyingTo === thread.customer_id}
+                                                                style={{ padding: '6px 12px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: replyingTo === thread.customer_id ? 'not-allowed' : 'pointer', opacity: replyingTo === thread.customer_id ? 0.7 : 1 }}
+                                                            >📩 Secret Reply</button>
+                                                        )}
+                                                        
+                                                        <div style={{ flex: 1, minWidth: '150px', display: 'flex', gap: '4px' }}>
+                                                            <input 
+                                                                id={`instr-${thread.customer_id}`}
+                                                                type="text" 
+                                                                placeholder="Omni Command..." 
+                                                                style={{ flex: 1, fontSize: '11px', padding: '6px 10px', borderRadius: '6px 0 0 6px', border: '1px solid #cbd5e1', borderRight: 'none' }}
+                                                            />
+                                                            <button 
+                                                                onClick={() => {
+                                                                    const instr = document.getElementById(`instr-${thread.customer_id}`).value;
+                                                                    handleManualReply(thread.customer_id, instr);
+                                                                }}
+                                                                disabled={replyingTo === thread.customer_id}
+                                                                style={{ padding: '6px 12px', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '0 6px 6px 0', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                                            >
+                                                                {replyingTo === thread.customer_id ? '...' : '🤖 Reply'}
+                                                            </button>
+                                                        </div>
                                                     </div>
-                                                    <button 
-                                                        onClick={() => {
-                                                            const instr = document.getElementById(`instr-${thread.customer_id}`).value;
-                                                            handleManualReply(thread.customer_id, instr);
-                                                        }}
-                                                        disabled={replyingTo === thread.customer_id}
-                                                        style={{ padding: '8px 12px', backgroundColor: '#1e40af', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
-                                                    >
-                                                        {replyingTo === thread.customer_id ? '...' : '🤖 Reply'}
-                                                    </button>
                                                 </div>
                                             </div>
                                             ))}
