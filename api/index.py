@@ -9,6 +9,19 @@ import time
 
 load_dotenv()
 
+# --- GLOBAL ERROR HANDLER ---
+from fastapi.responses import JSONResponse
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    import traceback
+    error_msg = f"GLOBAL ERROR: {str(exc)}"
+    print(error_msg)
+    print(traceback.format_exc())
+    return JSONResponse(
+        status_code=500,
+        content={"detail": error_msg, "traceback": traceback.format_exc()}
+    )
+
 # --- DEPLOYMENT VERERIFICATION ---
 import datetime
 def get_daily_seed():
@@ -421,7 +434,7 @@ async def get_admin_conversations():
                         "sender": sender.get("name", "User"),
                         "sender_id": sender.get("id"),
                         "message": comment.get("message", ""),
-                        "timestamp": datetime.fromisoformat(comment["created_time"].replace('Z', '+00:00')).timestamp(),
+                        "timestamp": datetime.datetime.fromisoformat(comment["created_time"].replace('Z', '+00:00')).timestamp(),
                         "verb": "add"
                     })
         except Exception as e:
@@ -438,7 +451,7 @@ async def get_admin_conversations():
                     "customer_id": evt["sender_id"],
                     "last_message": evt["message"],
                     "history": [{"from": "Client", "text": evt["message"]}],
-                    "updated_time": datetime.fromtimestamp(evt["timestamp"]).isoformat(),
+                    "updated_time": datetime.datetime.fromtimestamp(evt["timestamp"]).isoformat(),
                     "unread": True 
                 })
         
