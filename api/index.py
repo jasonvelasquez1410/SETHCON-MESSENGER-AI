@@ -11,6 +11,12 @@ load_dotenv()
 
 app = FastAPI()
 
+# --- GLOBAL SETTINGS ---
+api_key = os.environ.get("GEMINI_API_KEY")
+fb_page_access_token = os.environ.get("FACEBOOK_PAGE_ACCESS_TOKEN")
+LEAD_SHEET_URL = os.environ.get("LEAD_SHEET_URL")
+genai.configure(api_key=api_key)
+
 # --- GLOBAL ERROR HANDLER ---
 from fastapi.responses import JSONResponse
 @app.exception_handler(Exception)
