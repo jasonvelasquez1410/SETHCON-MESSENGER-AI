@@ -186,43 +186,54 @@ def log_lead_to_sheets(payload: dict):
 @app.get("/api/config")
 async def get_config(client: str = "default"):
     """Returns the full theme and identity data for the frontend."""
-    configs = load_clients() or {}
-    config = configs.get(client, configs.get("default", {}))
-    
-    if client == "admin":
-        config = {
-            "name": "SETHCON Admin",
-            "business_name": "SETHCON Marketing Portal",
-            "primary_services": "Draft Approval & AI Commanding Hub",
-            "brand_color": "#059669", # Green for admin
-            "logo": "SC-ADM",
-            "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
-        }
+    try:
+        configs = load_clients() or {}
+        config = configs.get(client, configs.get("default", {}))
         
-    # Token Status Check (Simple check to avoid blocking Graph API calls)
-    token_status = "valid"
-    if not fb_page_access_token:
-        token_status = "missing"
-    elif len(fb_page_access_token) < 20: 
-        token_status = "invalid"
-    
-    # Check Gemini Quota (Simple attempt)
-    ai_status = "healthy"
-    if not api_key: 
-        ai_status = "missing_key"
-    
-    # Ensure config is a dict
-    final_config = config if isinstance(config, dict) else {}
-    
-    return {
-        **final_config, 
-        "id": client, 
-        "version": BUILD_ID,
-        "has_page_token": bool(fb_page_access_token), 
-        "token_status": token_status, 
-        "ai_status": ai_status, 
-        "last_event": globals().get("LAST_EVENT_TIME", 0)
-    }
+        if client == "admin":
+            config = {
+                "name": "SETHCON Admin",
+                "business_name": "SETHCON Marketing Portal",
+                "primary_services": "Draft Approval & AI Commanding Hub",
+                "brand_color": "#059669", # Green for admin
+                "logo": "SC-ADM",
+                "voice_avatar": "https://images.unsplash.com/photo-1542744173-8e7e53415bb0?auto=format&fit=crop&q=80&w=300&h=400"
+            }
+            
+        # Token Status Check (Simple check to avoid blocking Graph API calls)
+        token_status = "valid"
+        if not fb_page_access_token:
+            token_status = "missing"
+        elif len(fb_page_access_token) < 20: 
+            token_status = "invalid"
+        
+        # Check Gemini Quota (Simple attempt)
+        ai_status = "healthy"
+        if not api_key: 
+            ai_status = "missing_key"
+        
+        # Ensure config is a dict
+        final_config = config if isinstance(config, dict) else {}
+        
+        return {
+            **final_config, 
+            "id": client, 
+            "version": BUILD_ID,
+            "has_page_token": bool(fb_page_access_token), 
+            "token_status": token_status, 
+            "ai_status": ai_status, 
+            "last_event": globals().get("LAST_EVENT_TIME", 0)
+        }
+    except Exception as e:
+        print(f"CRITICAL ERROR in get_config: {e}")
+        return {
+            "name": "SETHCON ERROR",
+            "business_name": "SETHCON Technologies",
+            "primary_services": "System Error State",
+            "brand_color": "#ef4444",
+            "error_detail": str(e),
+            "status": "error"
+        }
 
 # --- LIVE EVENTS ENDPOINT ---
 @app.get("/api/events")
@@ -307,176 +318,117 @@ async def get_admin_conversations():
     """Fetches and merges recent conversations from Facebook and Google Sheets."""
     threads = []
     errors = []
-
-    # 1. FETCH FROM GOOGLE SHEETS (CRM)
-    if LEAD_SHEET_URL:
-        try:
-            res_sheets = requests.get(f"{LEAD_SHEET_URL}?action=read", timeout=5)
-            if res_sheets.status_code == 200:
-                sheet_data = res_sheets.json()
-                sheet_leads = sheet_data.get("leads", [])
-                # Ensure each sheet lead has a default stage
-                for sl in sheet_leads:
-                    if "stage" not in sl: sl["stage"] = "DISCOVERED"
-                threads.extend(sheet_leads)
-            else:
-                errors.append(f"Sheets API error: {res_sheets.status_code}")
-        except Exception as e:
-            errors.append(f"Sheets sync error: {str(e)}")
-
-    # 2. FETCH FROM FACEBOOK
-    if not fb_page_access_token:
-        return {"threads": threads, "errors": errors + ["FB Token missing"]}
-    
-    # 0. Token Health Check (NEW V22.1)
-    token_status = "valid" if fb_page_access_token else "missing"
-    if not fb_page_access_token:
-        return {"threads": [], "errors": ["Token missing"], "token_status": "missing"}
-
+    token_status = "valid"
     try:
-        me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=5)
-        me_data = me_res.json()
-        if "error" in me_data:
-            err_code = me_data["error"].get("code")
-            if err_code in [190, 463, 467]: token_status = "expired"
-            else: token_status = "permission_denied"
-            return {"threads": [], "errors": [me_data["error"].get("message")], "token_status": token_status}
-        
-        my_id = me_data.get("id", "111141923698627")
-        
-        # 1. Get Conversation IDs
-        url = "https://graph.facebook.com/v19.0/me/conversations"
-        params = {"access_token": fb_page_access_token, "limit": 50, "fields": "participants,updated_time,unread_count,snippet"}
-        res = requests.get(url, params=params)
-        data = res.json()
-        
-        fb_threads = []
-        for thread in data.get("data", []):
-            participants = thread.get("participants", {}).get("data", [])
-            # Filter out the page itself to find the customer
-            customer = next((p for p in participants if p["id"] != my_id), {"name": "User", "id": "unknown"})
-            
-            # 2. Get history (last 3 messages)
-            raw_msgs = thread.get("messages", {}).get("data", [])
-            history = []
-            # We take the first 3 (which are latest in FB API) and reverse them for chronological display
-            for m in reversed(raw_msgs[:3]): 
-                history.append({
-                    "from": "You" if (m.get("from") and m.get("from").get("id") == my_id) else "Client",
-                    "text": m.get("message", "[Non-text]")
-                })
-            
-            # HEURISTIC LEAD SCORING (NEW V22)
-            snippet = thread.get("snippet", "").upper()
-            score = "WARM"
-            if any(word in snippet for word in ["PRICE", "COST", "HOW MUCH", "₱", "PHP", "QUOTATION", "MAGKANO"]):
-                score = "WARM"
-            if any(word in snippet for word in ["MEET", "WALKTHROUGH", "MEETING", "CALL", "READY", "BUY", "ORDER", "AVAIL", "DEMO"]):
-                score = "HOT"
-            if len(snippet) < 5:
-                score = "COLD"
+        # 1. FETCH FROM GOOGLE SHEETS (CRM)
+        if LEAD_SHEET_URL:
+            try:
+                res_sheets = requests.get(f"{LEAD_SHEET_URL}?action=read", timeout=10)
+                if res_sheets.status_code == 200:
+                    sheet_data = res_sheets.json()
+                    sheet_leads = sheet_data.get("leads", [])
+                    # Ensure each sheet lead has a default stage
+                    for sl in sheet_leads:
+                        if "stage" not in sl: sl["stage"] = "DISCOVERED"
+                    threads.extend(sheet_leads)
+                else:
+                    errors.append(f"Sheets API error: {res_sheets.status_code}")
+            except Exception as e:
+                errors.append(f"Sheets sync error: {str(e)}")
 
-            fb_threads.append({
-                "id": thread["id"],
-                "type": "message",
-                "customer_name": customer["name"],
-                "customer_id": customer["id"],
-                "last_message": thread.get("snippet", "[Media/Link]"),
-                "history": [],
-                "updated_time": thread["updated_time"],
-                "unread": thread.get("unread_count", 0) > 0,
-                "status": score,
-                "stage": "QUALIFIED" if score == "HOT" else "DISCOVERED"
-            })
-        
-        threads.extend(fb_threads)
-        
-        # 3. MERGE RECENT FEED EVENTS (Comments/Engagement) as "Potential Leads"
-        # This allows the Admin to see who commented and click "Follow-up" to DM them.
-        # Note: redundant import removed for stability
-        live_events = globals().get("LIVE_EVENTS", [])
-        
-        # 4. FETCH LIVE FEED COMMENTS (For persistence on Vercel restarts)
-        try:
-            feed_url = f"https://graph.facebook.com/v19.0/me/feed?access_token={fb_page_access_token}&limit=3&fields=id,message,created_time"
-            feed_res = requests.get(feed_url)
-            feed_data = feed_res.json()
-            
-            for post in feed_data.get("data", []):
-                post_id = post["id"]
-                # Fetch comments for this post
-                comments_url = f"https://graph.facebook.com/v19.0/{post_id}/comments?access_token={fb_page_access_token}&fields=id,message,from,created_time"
-                comments_res = requests.get(comments_url)
-                comments_data = comments_res.json()
-                
-                for comment in comments_data.get("data", []):
-                    sender = comment.get("from", {})
-                    # Ignore the page's own comments
-                    sender_name = sender.get("name", "User")
-                    if sender.get("id") == my_id:
-                        continue
-                        
-                    fb_threads.append({
-                        "id": comment["id"],
-                        "type": "comment",
-                        "customer_name": sender_name,
-                        "customer_id": sender.get("id"),
-                        "last_message": comment.get("message", "[Comment]"),
-                        "history": [],
-                        "updated_time": comment["created_time"],
-                        "unread": True,
-                        "status": "WARM"
-                    })
+        # 2. FETCH FROM FACEBOOK
+        if not fb_page_access_token:
+            errors.append("FB Token missing")
+            token_status = "missing"
+        else:
+            try:
+                # Token check
+                me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=10)
+                me_data = me_res.json()
+                if "error" in me_data:
+                    err_msg = me_data["error"].get("message", "Unknown FB error")
+                    errors.append(err_msg)
+                    err_code = me_data["error"].get("code")
+                    if err_code in [190, 463, 467]: token_status = "expired"
+                    else: token_status = "permission_denied"
+                else:
+                    my_id = me_data.get("id")
                     
-                    # Add to live_events for immediate UI feedback if needed
-                    live_events.append({
-                        "id": comment["id"],
-                        "type": "comment",
-                        "sender": sender.get("name", "User"),
-                        "sender_id": sender.get("id"),
-                        "message": comment.get("message", ""),
-                        "timestamp": datetime.datetime.fromisoformat(comment["created_time"].replace('Z', '+00:00')).timestamp(),
-                        "verb": "add"
-                    })
-        except Exception as e:
-            print(f"Error fetching live feed comments: {e}")
+                    # 1. Get Messenger Threads
+                    threads_url = f"https://graph.facebook.com/v19.0/me/conversations?access_token={fb_page_access_token}&limit=50&fields=participants,updated_time,unread_count,snippet"
+                    res = requests.get(threads_url, timeout=10)
+                    data = res.json()
+                    
+                    fb_threads = []
+                    for thread in data.get("data", []):
+                        participants = thread.get("participants", {}).get("data", [])
+                        customer = next((p for p in participants if p["id"] != my_id), {"name": "User", "id": "unknown"})
+                        snippet = thread.get("snippet", "").upper()
+                        score = "WARM"
+                        if any(word in snippet for word in ["PRICE", "COST", "HM", "₱", "MAGKANO"]): score = "WARM"
+                        if any(word in snippet for word in ["BUY", "ORDER", "READY", "MEETING"]): score = "HOT"
+                        
+                        fb_threads.append({
+                            "id": thread["id"],
+                            "type": "message",
+                            "customer_name": customer["name"],
+                            "customer_id": customer["id"],
+                            "last_message": thread.get("snippet", "[Media/Link]"),
+                            "history": [], # Lazy load history in frontend
+                            "updated_time": thread.get("updated_time", ""),
+                            "unread": thread.get("unread_count", 0) > 0,
+                            "status": score,
+                            "stage": "QUALIFIED" if score == "HOT" else "DISCOVERED"
+                        })
+                    threads.extend(fb_threads)
+                    
+                    # 2. Get Live Feed Comments
+                    try:
+                        feed_url = f"https://graph.facebook.com/v19.0/me/feed?access_token={fb_page_access_token}&limit=3&fields=id,message,created_time"
+                        feed_res = requests.get(feed_url, timeout=10)
+                        for post in feed_res.json().get("data", []):
+                            post_id = post["id"]
+                            c_url = f"https://graph.facebook.com/v19.0/{post_id}/comments?access_token={fb_page_access_token}&fields=id,message,from,created_time"
+                            c_res = requests.get(c_url, timeout=10)
+                            for comment in c_res.json().get("data", []):
+                                sender = comment.get("from", {})
+                                if sender.get("id") == my_id: continue
+                                threads.append({
+                                    "id": comment["id"],
+                                    "type": "comment",
+                                    "customer_name": f"{sender.get('name', 'User')} (Commenter)",
+                                    "customer_id": sender.get("id"),
+                                    "last_message": comment.get("message", "[Comment]"),
+                                    "history": [],
+                                    "updated_time": comment.get("created_time", ""),
+                                    "unread": True,
+                                    "status": "WARM",
+                                    "stage": "DISCOVERED"
+                                })
+                    except Exception as feed_err:
+                        print(f"DEBUG: Feed fetch skipped: {feed_err}")
+            except Exception as fb_err:
+                errors.append(f"FB fetch failed: {str(fb_err)}")
+                token_status = "error"
 
-        # Deduplicate and merge live_events
-        unique_live_ids = {t["customer_id"] for t in threads if t["type"] == "message"}
-        for evt in sorted(live_events, key=lambda x: x["timestamp"], reverse=True):
-            if evt.get("type") == "comment" and evt.get("sender_id"):
-                threads.append({
-                    "id": evt["id"],
-                    "type": "comment",
-                    "customer_name": f"{evt['sender']} (Commenter)",
-                    "customer_id": evt["sender_id"],
-                    "last_message": evt["message"],
-                    "history": [{"from": "Client", "text": evt["message"]}],
-                    "updated_time": datetime.datetime.fromtimestamp(evt["timestamp"]).isoformat(),
-                    "unread": True 
-                })
+        # Unique sort by updated_time
+        threads.sort(key=lambda x: x.get("updated_time") or "", reverse=True)
         
-        # Sort combined list by most recent time
-        threads.sort(key=lambda x: x["updated_time"], reverse=True)
-        print(f"DEBUG: Returning {len(threads)} final lead threads.")
         return {
             "threads": threads[:100], 
-            "status": "success", 
+            "status": "success" if not errors else "partial", 
             "errors": errors,
-            "has_page_token": bool(fb_page_access_token),
-            "page_id": my_id
+            "token_status": token_status,
+            "has_page_token": bool(fb_page_access_token)
         }
     except Exception as e:
         import traceback
-        error_msg = f"{str(e)}\n{traceback.format_exc()}"
-        print(f"Error fetching conversations: {error_msg}")
+        print(f"CRITICAL ERROR in get_admin_conversations: {traceback.format_exc()}")
         return {
-            "threads": threads, 
-            "status": "partial_success", 
-            "error": str(e), 
-            "errors": errors, 
-            "token_status": "error",
-            "has_page_token": bool(fb_page_access_token)
+            "threads": threads if 'threads' in locals() else [],
+            "status": "error",
+            "errors": [str(e)],
+            "traceback": traceback.format_exc()
         }
 
 class ManualReplyRequest(BaseModel):
