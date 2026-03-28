@@ -10,10 +10,10 @@ import time
 load_dotenv()
 
 # --- DEPLOYMENT VERERIFICATION ---
-import datetime
+from datetime import datetime
 def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
-    return int(datetime.datetime.now().strftime("%Y%m%d"))
+    return int(datetime.now().strftime("%Y%m%d"))
 
 BUILD_ID = "SETHCON_OMNI_V24.0"  # Mobile PWA Overhaul
 CURRENT_DRAFT = None
@@ -1185,7 +1185,7 @@ async def daily_marketing_cron(background_tasks: BackgroundTasks):
 
 def get_day_theme():
     """Maps the current day of the week to a SETHCON marketing pillar."""
-    day = datetime.datetime.now().strftime("%A")
+    day = datetime.now().strftime("%A")
     mapping = {
         "Monday": "25k_promo",    # AI & Innovation
         "Tuesday": "security",     # CCTV & Security
