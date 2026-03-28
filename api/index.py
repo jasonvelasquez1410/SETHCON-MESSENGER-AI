@@ -484,18 +484,9 @@ async def manual_reply(request: ManualReplyRequest):
             private_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/private_replies"
             requests.post(private_url, data=public_payload)
         else:
-            # Use HUMAN_AGENT tag for manual replies to bypass 24h window (up to 7 days)
-            res_data = send_messenger_message(
-                request.recipient_id, 
-                ai_reply, 
-                messaging_type="MESSAGE_TAG", 
-                tag="HUMAN_AGENT"
-            )
-            # Create a mock response object for compatibility
-            class MockResponse:
-                def __init__(self, data): self.data = data; self.status_code = 200
-                def json(self): return self.data
-            res = MockResponse(res_data)
+            # Revert to standard messaging as HUMAN_AGENT requires App Review approval
+            send_messenger_message(request.recipient_id, ai_reply)
+            res = None # Messenger helper handled it
             
         print(f"DEBUG: AI Reply generated (first 50 chars): {ai_reply[:50]}...")
         
