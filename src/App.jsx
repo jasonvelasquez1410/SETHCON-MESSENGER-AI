@@ -261,10 +261,17 @@ const App = () => {
             const data = await res.json();
             if (data.status === 'success') {
                 alert("Omni sent the reply!");
-                // Optionally refresh if it was a new lead
                 if (window.refreshLeads) window.refreshLeads();
+            } else {
+                // Determine if it was a 24-hour window issue
+                const errorMsg = data.error || (data.fb_response?.error?.message) || "Unknown Error";
+                if (errorMsg.includes("24 hours") || errorMsg.includes("policy")) {
+                    alert(`❌ FAILED: ${errorMsg}\n\nTIP: Facebook only allows replies within 24 hours of the user's last message. This lead (Jason) last interacted on 3/24/2026. You may need to reply via the Business Suite app instead.`);
+                } else {
+                    alert(`❌ FAILED: ${errorMsg}`);
+                }
             }
-        } catch (e) { alert("Failed to send reply."); }
+        } catch (e) { alert("Failed to send reply: " + e.message); }
         setReplyingTo(null);
     };
 

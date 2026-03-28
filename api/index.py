@@ -492,13 +492,18 @@ async def manual_reply(request: ManualReplyRequest):
         print(f"DEBUG: AI Reply generated (first 50 chars): {ai_reply[:50]}...")
         
         # Log successful manual reply
-        print(f"SUCCESS: Manual reply sent to {request.recipient_id}")
+        print(f"SUCCESS: Manual reply attempt to {request.recipient_id}")
             
-        return {"status": "success", "reply": ai_reply, "fb_response": res.json() if res else "messenger_sent"}
+        return {
+            "status": "success" if (res is None or res.status_code == 200) else "error", 
+            "reply": ai_reply, 
+            "fb_response": res.json() if res else "messenger_sent"
+        }
     except Exception as e:
         import traceback
-        print(traceback.format_exc())
-        raise HTTPException(status_code=500, detail=str(e))
+        error_context = traceback.format_exc()
+        print(f"ERROR in manual_reply: {error_context}")
+        return {"status": "error", "error": str(e)}
 
 class SuggestPostRequest(BaseModel):
     context: str = "general"
@@ -1127,9 +1132,16 @@ def send_messenger_message(recipient_id: str, message_text: str):
         response = requests.post(url, headers=headers, json=payload)
         print(f"DEBUG: FB API status: {response.status_code}")
         print(f"DEBUG: FB API response: {response.text}")
-        response.raise_for_status()
+        if response.status_code != 200:
+            err_data = response.json().get("error", {})
+            msg = err_data.get("message", "Unknown FB Error")
+            print(f"CRITICAL: Messenger Send Failed: {msg}")
+            # We raise so manual_reply catches it
+            raise Exception(msg)
+        return response.json()
     except Exception as e:
         print(f"Error sending message to Facebook: {e}")
+        raise e
 
 @app.get("/api/health")
 async def health():
