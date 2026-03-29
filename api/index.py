@@ -43,7 +43,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_OMNI_V24.0"  # Mobile PWA Overhaul
+BUILD_ID = "SETHCON_OMNI_V24.1_STABLE"  # Integrated Fixes
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
