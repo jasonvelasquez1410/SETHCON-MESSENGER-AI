@@ -1057,33 +1057,32 @@ def publish_to_facebook_page(post_text: str, image_url: str = None):
         return False
 
 async def get_ai_response(user_message: str, history: list = [], system_instruction: str = ""):
-    """Helper to get a response from Gemini with multi-model fallback."""
+    """Helper to get a response from Gemini with multi-model fallback and quota detection."""
     if not api_key:
         print("DEBUG: get_ai_response failed: API KEY missing")
-        return "System error: GEMINI_API_KEY is missing."
+        return "⚠️ System error: GEMINI_API_KEY is missing in Vercel."
 
     # Fallback to a basic prompt if none provided
     if not system_instruction:
         system_instruction = get_system_prompt("default")
 
-    # Stable model priority list
+    # Balanced model list: Priority to stable version 1.5 for marketing, then 2.0
     potential_models = [
-        'models/gemini-flash-latest',
-        'models/gemini-2.0-flash',
-        'models/gemini-2.0-flash-lite',
         'models/gemini-1.5-flash',
-        'models/gemini-1.5-flash-8b'
+        'models/gemini-1.5-flash-8b',
+        'models/gemini-2.0-flash-exp',
+        'models/gemini-flash-latest'
     ]
 
-    last_error = None
-    genai.configure(api_key=api_key, transport='rest')
+    last_error = ""
+    genai.configure(api_key=api_key.strip(), transport='rest')
 
     for model_name in potential_models:
         try:
-            print(f"DEBUG: Messenger attempting model {model_name} with {len(history)} items...")
+            print(f"DEBUG: Attempting {model_name}...")
             model = genai.GenerativeModel(model_name, system_instruction=system_instruction)
             
-            # Format history for model.start_chat
+            # Format history
             formatted_history = []
             for h in history:
                 role = "model" if h.get("role") == "model" else "user"
@@ -1094,20 +1093,19 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
             chat_session = model.start_chat(history=formatted_history)
             response = chat_session.send_message(user_message)
             
-            try:
-                if response.text:
-                    return response.text
-            except ValueError:
-                # Blocked by safety filters
-                return "I'm sorry, I cannot respond to that for safety reasons."
+            if response and response.text:
+                return response.text
                 
         except Exception as e:
             last_error = str(e)
-            print(f"DEBUG: Messenger model {model_name} failed: {last_error}")
-            continue # Try next model
+            print(f"DEBUG: Model {model_name} failed: {last_error}")
+            # If it's a 429 Quota error, no point in trying other models immediately
+            if "429" in last_error or "quota" in last_error.lower():
+                return "⚠️ AI QUOTA EXHAUSTED: Gemini is rate-limiting this key. Please wait a few minutes."
+            continue
 
-    print(f"CRITICAL: All Gemini models failed for Messenger: {last_error}")
-    return "I'm sorry, I'm having trouble processing your request. Please try again later."
+    print(f"CRITICAL: All Gemini models failed: {last_error}")
+    return f"🤖 Omni is having trouble connecting to AI. Error: {last_error[:100]}"
 
 def send_messenger_message(recipient_id: str, message_text: str, messaging_type: str = "RESPONSE", tag: str = None):
     """Sends a message back to the user via Facebook Send API."""
