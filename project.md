@@ -127,3 +127,19 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **Automation**: Updated `/api/draft` to automatically trigger the correct 7-day theme generation on first visit.
     - **Frontend**: Improved 'loading' states to be more descriptive (e.g., "Preparing today's Saturday focus...").
     - **Sync**: Automated highlighting of the current day's pillar button in the Strategy Hub.
+- **2026-03-29 (Daily Focus & 500 Fix)**:
+  - **Build V24.1 (Stability Overhaul)**:
+    - **FIX**: Resolved persistent 500 Internal Server Error on production.
+    - **ROOT CAUSE**: Corrected module-level `NameError` (app initialization order) and restored missing global environment variables (`fb_page_access_token`, `api_key`) accidentally deleted in refactor.
+    - **DEFENSE**: Wrapped critical `get_config` and `get_admin_conversations` endpoints (lines 186, 316) in `try...except` to ensure JSON error reporting instead of server crashes.
+    - **SAFE SORT**: Fixed `KeyError` in lead sorting by using robust `.get()` keys.
+    - **MARKETING**: Verified 7-Day Thematic Schedule is active with corrected "🛡️ CCTV & Security" branding.
+    - **Build ID**: Incremented project version to `SETHCON_OMNI_V24.1`.
+
+## Current State & Next Steps
+
+- **Stability**: Build V24.1 is stable on Vercel with defensive error handling.
+- **Connectivity**: 60-day Meta token is active; health badges are functional.
+- **Marketing Hub**: 7-Day thematic cycle is running; "CCTV & Security" pillar updated.
+- **PWA**: App is installable on iOS/Android for mobile-first lead management.
+- **Resume Point**: Monitor the automated 7-day draft cycle over the next few days and proceed with further AI copy-tuning.

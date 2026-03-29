@@ -6,8 +6,41 @@
 
 body {
   margin: 0;
-  display: flex;
-  place-items: center;
+  display: block; /* Changed from flex for easier layout flow */
   min-width: 320px;
   min-height: 100vh;
+  background-color: #f0fdf4;
+}
+
+/* Scrollbar styling */
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+.scrollbar-hidden {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Mobile Responsiveness */
+@media (max-width: 768px) {
+  .admin-header {
+    padding: 10px 15px !important;
+    flex-direction: column;
+    gap: 10px;
+    align-items: flex-start !important;
+  }
+  .admin-main-container {
+    padding: 10px !important;
+    flex-direction: column !important;
+  }
+  .admin-chat-container {
+    max-width: 100% !important;
+    min-height: 400px !important;
+  }
+  .admin-lead-tracker {
+    min-width: 100% !important;
+  }
+  .admin-monitor {
+    min-width: 100% !important;
+  }
 }

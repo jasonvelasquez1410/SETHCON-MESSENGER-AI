@@ -604,7 +604,15 @@ const App = () => {
                             <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#7e22ce', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                                 <span>🎯 MARKETING STRATEGY HUB</span>
                                 <span style={{ fontSize: '10px', backgroundColor: '#faf5ff', padding: '2px 8px', borderRadius: '10px', border: '1px solid #d8b4fe' }}>
-                                    📅 Schedule: {new Date().toLocaleDateString('en-US', { weekday: 'long' })} Focus
+                                    📅 Today's Theme: {[
+                                        "Omni Excellence (General)", 
+                                        "AI & Tech Innovation", 
+                                        "CCTV & Security Systems", 
+                                        "IT Solutions & Consulting", 
+                                        "Structured Cabling (Rough-in)", 
+                                        "HR & Staffing Services", 
+                                        "Trending Future Tech"
+                                    ][new Date().getDay()]}
                                 </span>
                             </div>
                             
@@ -1140,6 +1148,59 @@ const App = () => {
                                 style={{ width: '100%', marginTop: '25px', padding: '12px', backgroundColor: '#3b82f6', color: 'white', border: 'none', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer' }}
                             >
                                 I Understand, Close Guide
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {/* MOBILE INSTALLATION GUIDE MODAL */}
+                {showMobileGuide && (
+                    <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 10000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px', backdropFilter: 'blur(5px)' }}>
+                        <div style={{ backgroundColor: 'white', borderRadius: '24px', maxWidth: '500px', width: '100%', padding: '35px', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.25)', position: 'relative', overflow: 'hidden' }}>
+                            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: '6px', backgroundColor: '#fbbf24' }}></div>
+                            <button onClick={() => setShowMobileGuide(false)} style={{ position: 'absolute', top: '20px', right: '20px', background: '#f1f5f9', border: 'none', width: '30px', height: '30px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: '#64748b', fontWeight: 'bold' }}>✕</button>
+                            
+                            <div style={{ textAlign: 'center', marginBottom: '25px' }}>
+                                <div style={{ fontSize: '48px', marginBottom: '15px' }}>📲</div>
+                                <h2 style={{ fontSize: '24px', fontWeight: '900', color: '#0f172a', marginBottom: '10px' }}>Install Sethcon Omni</h2>
+                                <p style={{ fontSize: '14px', color: '#64748b' }}>Access the Admin Hub like a native mobile app without downloading any APK.</p>
+                            </div>
+
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                                {/* iOS Section */}
+                                <div style={{ padding: '15px', backgroundColor: '#f8fafc', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                                        <span style={{ fontSize: '20px' }}>🍎</span>
+                                        <strong style={{ fontSize: '16px', color: '#1e293b' }}>iPhone / iOS Instructions</strong>
+                                    </div>
+                                    <ol style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <li>Open this link in <b>Safari</b>.</li>
+                                        <li>Tap the <b>Share</b> icon <span style={{ fontSize: '16px' }}>⎋</span> (square with arrow) at the bottom.</li>
+                                        <li>Scroll down and tap <b>'Add to Home Screen'</b> <span style={{ fontSize: '16px' }}>⊕</span>.</li>
+                                        <li>Tap <b>'Add'</b> in the top right corner.</li>
+                                    </ol>
+                                </div>
+
+                                {/* Android Section */}
+                                <div style={{ padding: '15px', backgroundColor: '#f0f9ff', borderRadius: '16px', border: '1px solid #bae6fd' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
+                                        <span style={{ fontSize: '20px' }}>🤖</span>
+                                        <strong style={{ fontSize: '16px', color: '#0369a1' }}>Android / Chrome Instructions</strong>
+                                    </div>
+                                    <ol style={{ margin: 0, paddingLeft: '20px', fontSize: '13px', color: '#0c4a6e', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <li>Open this link in <b>Chrome</b>.</li>
+                                        <li>Tap the <b>Three Dots</b> icon <span style={{ fontWeight: 'bold' }}>⋮</span> in the top right.</li>
+                                        <li>Tap <b>'Install app'</b> or <b>'Add to Home screen'</b>.</li>
+                                        <li>Follow the prompt to finish installation.</li>
+                                    </ol>
+                                </div>
+                            </div>
+
+                            <button 
+                                onClick={() => setShowMobileGuide(false)}
+                                style={{ width: '100%', marginTop: '30px', padding: '14px', backgroundColor: '#0f172a', color: 'white', border: 'none', borderRadius: '12px', fontWeight: 'bold', fontSize: '15px', cursor: 'pointer', transition: 'transform 0.2s' }}
+                            >
+                                Got it! Let's go
                             </button>
                         </div>
                     </div>
