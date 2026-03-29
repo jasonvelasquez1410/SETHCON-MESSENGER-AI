@@ -4,12 +4,26 @@
   font-weight: 400;
 }
 
-body {
+html, body {
   margin: 0;
-  display: block; /* Changed from flex for easier layout flow */
-  min-width: 320px;
-  min-height: 100vh;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow-x: hidden; /* CRITICAL: Fix for horizontal dragging */
+  position: relative;
+  -webkit-overflow-scrolling: touch;
+}
+
+body {
+  display: block;
+  min-width: 100%; /* Changed from 320px to 100% */
   background-color: #f0fdf4;
+  user-select: none; /* Mimic native app feel */
+}
+
+/* Allow selection on inputs and textareas */
+input, textarea, p, span, div {
+  user-select: text;
 }
 
 /* Scrollbar styling */
@@ -25,22 +39,45 @@ body {
 @media (max-width: 768px) {
   .admin-header {
     padding: 10px 15px !important;
+    gap: 8px !important;
+  }
+  .admin-header > div:first-child {
     flex-direction: column;
-    gap: 10px;
     align-items: flex-start !important;
   }
+  .admin-header h2, .admin-header div {
+    font-size: 14px !important;
+  }
+  
   .admin-main-container {
     padding: 10px !important;
     flex-direction: column !important;
+    gap: 15px !important;
   }
+  
+  /* Prevent large headers from pushing width */
+  h1, h2 {
+    font-size: 1.25rem !important;
+    word-break: break-word;
+    flex-wrap: wrap;
+  }
+  
   .admin-chat-container {
     max-width: 100% !important;
+    min-width: 0 !important; /* CRITICAL: Remove 400px constraint */
     min-height: 400px !important;
   }
+  
   .admin-lead-tracker {
-    min-width: 100% !important;
+    min-width: 0 !important; /* CRITICAL: Remove 400px constraint */
+    width: 100% !important;
+    padding: 15px !important;
   }
-  .admin-monitor {
-    min-width: 100% !important;
+
+  /* Fix for badges and small UI elements */
+  span.badge, .status-badge {
+    font-size: 10px !important;
+    white-space: normal !important;
+    text-align: center;
   }
 }

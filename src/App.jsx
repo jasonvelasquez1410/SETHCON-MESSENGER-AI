@@ -445,7 +445,7 @@ const App = () => {
 
     if (view === 'admin') {
         return (
-            <div style={{ backgroundColor: '#f0fdf4', minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: 'Inter, sans-serif' }}>
+            <div className="admin-root" style={{ backgroundColor: '#f0fdf4', minHeight: '100vh', display: 'flex', flexDirection: 'column', fontFamily: 'Inter, sans-serif', overflowX: 'hidden' }}>
                 <header className="admin-header" style={{ backgroundColor: '#065f46', color: 'white', padding: '15px 30px', fontWeight: 'bold', fontSize: '20px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -484,8 +484,8 @@ const App = () => {
                 
                 <div className="admin-main-container" style={{ display: 'flex', flex: 1, padding: '20px', gap: '20px', maxWidth: '1200px', margin: '0 auto', width: '100%', boxSizing: 'border-box', flexWrap: 'wrap' }}>
                     {/* Left: Draft Preview */}
-                    <div style={{ flex: 1, backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column' }}>
-                        <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '20px', color: '#064e3b', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <div className="admin-card" style={{ flex: 1, backgroundColor: 'white', borderRadius: '12px', padding: '30px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+                        <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '20px', color: '#064e3b', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                             <span>📝 Final Post Preview</span>
                             <span style={{ fontSize: '12px', backgroundColor: draftContent ? '#dcfce7' : '#fef3c7', color: draftContent ? '#166534' : '#92400e', padding: '4px 8px', borderRadius: '99px', fontWeight: 'normal' }}>
                                 {draftContent ? 'Ready to Publish' : '✨ AI Strategy in Progress...'}
@@ -649,7 +649,7 @@ const App = () => {
                     </div>
 
                     {/* Right: Chat UI */}
-                    <div className="admin-chat-container" style={{ width: '100%', maxWidth: '400px', flexGrow: 1, minHeight: '500px', flexShrink: 0, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                    <div className="admin-chat-container" style={{ width: '100%', maxWidth: '400px', flexGrow: 1, minHeight: '500px', flexShrink: 0, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
                         <div style={{ backgroundColor: '#0f172a', color: 'white', padding: '15px', fontWeight: 'bold', textAlign: 'center', fontSize: '16px' }}>
                             🤖 Omni Command Chat
                         </div>
@@ -676,7 +676,7 @@ const App = () => {
                     
                     
                     {/* LEFT: TARGETED LEAD INBOX */}
-                    <div className="admin-lead-tracker" style={{ flex: 1.5, backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', minWidth: '400px' }}>
+                    <div className="admin-lead-tracker" style={{ flex: 1.5, backgroundColor: 'white', borderRadius: '12px', padding: '25px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', minWidth: 0 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px', flexWrap: 'wrap', gap: '10px' }}>
                             <h2 style={{ fontSize: '18px', display: 'flex', alignItems: 'center', gap: '10px', color: '#1e293b', margin: 0 }}>📥 Unified Lead Tracker <span style={{ fontSize: '12px', padding: '2px 10px', backgroundColor: '#dbeafe', color: '#1e40af', borderRadius: '20px' }}>{conversations.length} identified</span></h2>
                             <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
