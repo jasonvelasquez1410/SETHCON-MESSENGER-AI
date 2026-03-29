@@ -38,8 +38,8 @@ async def global_exception_handler(request: Request, exc: Exception):
     print(error_msg)
     print(traceback.format_exc())
     return JSONResponse(
-        status_code=500,
-        content={"detail": error_msg, "traceback": traceback.format_exc()}
+        status_code=200, # TEMPORARY: Allow frontend to see the JSON error
+        content={"detail": error_msg, "traceback": traceback.format_exc(), "is_omni_error": True}
     )
 
 # --- DEPLOYMENT VERERIFICATION ---

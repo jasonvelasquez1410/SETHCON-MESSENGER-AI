@@ -70,6 +70,11 @@ const App = () => {
             if (!res.ok) throw new Error(`Server returned ${res.status}: ${res.statusText}`);
             
             const theme = await res.json();
+            if (theme.is_omni_error) {
+                console.error("DIAGNOSTIC BACKEND ERROR:", theme);
+                setConfigError(`[OMNI-ERROR] ${theme.detail}\n\nTraceback:\n${theme.traceback}`);
+                return;
+            }
             setClientConfig(theme);
             if (theme.last_event) setLastEvent(theme.last_event);
             
