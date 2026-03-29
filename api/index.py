@@ -155,10 +155,27 @@ Once they provide contact info, silently extract data securely into this hidden 
 
 # --- MODELS ---
 class SuggestPostRequest(BaseModel):
-    context: str
+    context: str = "general"
     custom_context: str = ""
 
+class UpdateLeadStageRequest(BaseModel):
+    lead_id: str
+    stage: str # DISCOVERED, QUALIFIED, CONTACTED, WON
 
+class ManualReplyRequest(BaseModel):
+    recipient_id: str
+    instruction: str = ""
+
+class SaveClientRequest(BaseModel):
+    client_id: str
+    config: dict
+
+class ChatRequest(BaseModel):
+    message: str
+    client_id: str = "default"
+    history: list = []
+
+# --- MIDDLEWARE ---
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -437,9 +454,7 @@ async def get_admin_conversations():
             "traceback": traceback.format_exc()
         }
 
-class ManualReplyRequest(BaseModel):
-    recipient_id: str
-    instruction: str = ""
+# --- REPLY LOGIC ---
 
 @app.post("/api/admin/manual_reply")
 async def manual_reply(request: ManualReplyRequest):
@@ -494,13 +509,7 @@ async def manual_reply(request: ManualReplyRequest):
         print(f"ERROR in manual_reply: {error_context}")
         return {"status": "error", "error": str(e)}
 
-class SuggestPostRequest(BaseModel):
-    context: str = "general"
-
-class UpdateLeadStageRequest(BaseModel):
-    lead_id: str
-    stage: str # DISCOVERED, QUALIFIED, CONTACTED, WON
-    custom_context: str = "" # NEW: For user-driven context
+# --- POST SUGGESTION APIS ---
 
 @app.post("/api/admin/suggest_post")
 async def suggest_post_trigger(request: SuggestPostRequest, background_tasks: BackgroundTasks):
@@ -554,9 +563,7 @@ async def generate_image_background(context: str):
         if kw_match: globals()["CURRENT_IMAGE_KEYWORD"] = kw_match.group(1).strip()
     except Exception as e: print(f"Error generating image data: {e}")
 
-class SaveClientRequest(BaseModel):
-    client_id: str
-    config: dict
+# --- CLIENT SAVING ---
 
 @app.post("/api/admin/save_client")
 async def save_client(request: SaveClientRequest):
@@ -595,10 +602,7 @@ async def sync_leads():
         print(f"Sync error: {e}")
         return {"threads": [], "error": str(e)}
 
-class ChatRequest(BaseModel):
-    message: str
-    client_id: str = "default"  # Added client_id
-    history: list = []
+# --- CHAT APIS ---
 
 # --- WEB UI CHAT ENDPOINT ---
 @app.post("/api/chat")
