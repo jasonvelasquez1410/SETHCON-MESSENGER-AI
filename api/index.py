@@ -12,10 +12,17 @@ load_dotenv()
 app = FastAPI()
 
 # --- GLOBAL SETTINGS ---
-api_key = os.environ.get("GEMINI_API_KEY")
-fb_page_access_token = os.environ.get("FACEBOOK_PAGE_ACCESS_TOKEN")
-LEAD_SHEET_URL = os.environ.get("LEAD_SHEET_URL")
-genai.configure(api_key=api_key)
+try:
+    api_key = os.environ.get("GEMINI_API_KEY")
+    # Unified naming: FACEBOOK_PAGE_ACCESS_TOKEN is the primary source
+    fb_page_access_token = os.environ.get("FACEBOOK_PAGE_ACCESS_TOKEN") or os.environ.get("FB_PAGE_ACCESS_TOKEN")
+    fb_verify_token = os.environ.get("FB_VERIFY_TOKEN", "sethcon_verify_token")
+    LEAD_SHEET_URL = os.environ.get("LEAD_SHEET_URL", "https://script.google.com/macros/s/AKfycbzL4O5t-GRFGm9qUSNkEeMkOB51-Zfdys583PyCiZ4euoZLT0x2bkHBIcbATdATBbRR/exec")
+    
+    if api_key:
+        genai.configure(api_key=api_key.strip())
+except Exception as e:
+    print(f"CRITICAL: Failed to load global settings: {e}")
 
 # --- GLOBAL ERROR HANDLER ---
 from fastapi.responses import JSONResponse
@@ -155,20 +162,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-api_key = os.getenv("GEMINI_API_KEY", "").strip()
-fb_page_access_token = os.getenv("FB_PAGE_ACCESS_TOKEN", "").strip()
-fb_verify_token = os.getenv("FB_VERIFY_TOKEN", "").strip()
-
-# Global AI Config
-if api_key:
-    try:
-        genai.configure(api_key=api_key)
-    except:
-        print("DEBUG: Failed to configure genai at startup.")
-
-# --- LEAD LOGGING CONFIG ---
-# Replace this with the URL from your Google Apps Script deployment
-LEAD_SHEET_URL = os.getenv("LEAD_SHEET_URL", "https://script.google.com/macros/s/AKfycbzL4O5t-GRFGm9qUSNkEeMkOB51-Zfdys583PyCiZ4euoZLT0x2bkHBIcbATdATBbRR/exec")
+# Global AI Status Initialized
+ai_status = "healthy" if api_key else "missing_key"
 
 # In-memory caches (Reset when Vercel spins down)
 LIVE_EVENTS = [] # NEW: For the Admin Engagement Monitor
