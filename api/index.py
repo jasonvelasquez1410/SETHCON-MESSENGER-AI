@@ -7,7 +7,12 @@ import google.generativeai as genai
 from dotenv import load_dotenv
 import time
 
-load_dotenv()
+# --- OPTIMIZATION: Only load .env locally (Vercel provides env vars) ---
+if not os.getenv("VERCEL"):
+    load_dotenv()
+
+# --- OPTIMIZATION: Global Session for connection pooling ---
+session = requests.Session()
 
 app = FastAPI()
 
@@ -178,7 +183,7 @@ def log_lead_to_sheets(payload: dict):
     
     try:
         print(f"DEBUG: Logging lead to sheets: {payload['client_name']}")
-        response = requests.post(LEAD_SHEET_URL, json={"payload": payload}, timeout=10)
+        response = session.post(LEAD_SHEET_URL, json={"payload": payload}, timeout=10)
         print(f"DEBUG: Sheets API Response: {response.status_code}")
     except Exception as e:
         print(f"Error logging to sheets: {e}")
@@ -253,7 +258,7 @@ async def update_lead_stage(request: UpdateLeadStageRequest):
             row_index = request.lead_id.replace("sheet_", "")
             if LEAD_SHEET_URL:
                 sync_url = f"{LEAD_SHEET_URL}?action=update_stage&row_index={row_index}&stage={request.stage}"
-                res = requests.get(sync_url, timeout=5)
+                res = session.get(sync_url, timeout=5)
                 if res.status_code == 200:
                     return {"status": "success", "lead_id": request.lead_id, "new_stage": request.stage}
                 else:
@@ -324,7 +329,7 @@ async def get_admin_conversations():
         # 1. FETCH FROM GOOGLE SHEETS (CRM)
         if LEAD_SHEET_URL:
             try:
-                res_sheets = requests.get(f"{LEAD_SHEET_URL}?action=read", timeout=10)
+                res_sheets = session.get(f"{LEAD_SHEET_URL}?action=read", timeout=10)
                 if res_sheets.status_code == 200:
                     sheet_data = res_sheets.json()
                     sheet_leads = sheet_data.get("leads", [])
@@ -344,7 +349,7 @@ async def get_admin_conversations():
         else:
             try:
                 # Token check
-                me_res = requests.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=10)
+                me_res = session.get(f"https://graph.facebook.com/v19.0/me?access_token={fb_page_access_token}", timeout=10)
                 me_data = me_res.json()
                 if "error" in me_data:
                     err_msg = me_data["error"].get("message", "Unknown FB error")
@@ -357,7 +362,7 @@ async def get_admin_conversations():
                     
                     # 1. Get Messenger Threads
                     threads_url = f"https://graph.facebook.com/v19.0/me/conversations?access_token={fb_page_access_token}&limit=50&fields=participants,updated_time,unread_count,snippet"
-                    res = requests.get(threads_url, timeout=10)
+                    res = session.get(threads_url, timeout=10)
                     data = res.json()
                     
                     fb_threads = []
@@ -386,11 +391,11 @@ async def get_admin_conversations():
                     # 2. Get Live Feed Comments
                     try:
                         feed_url = f"https://graph.facebook.com/v19.0/me/feed?access_token={fb_page_access_token}&limit=3&fields=id,message,created_time"
-                        feed_res = requests.get(feed_url, timeout=10)
+                        feed_res = session.get(feed_url, timeout=10)
                         for post in feed_res.json().get("data", []):
                             post_id = post["id"]
                             c_url = f"https://graph.facebook.com/v19.0/{post_id}/comments?access_token={fb_page_access_token}&fields=id,message,from,created_time"
-                            c_res = requests.get(c_url, timeout=10)
+                            c_res = session.get(c_url, timeout=10)
                             for comment in c_res.json().get("data", []):
                                 sender = comment.get("from", {})
                                 if sender.get("id") == my_id: continue
@@ -463,11 +468,11 @@ async def manual_reply(request: ManualReplyRequest):
                 "message": ai_reply,
                 "access_token": fb_page_access_token
             }
-            res = requests.post(public_url, data=public_payload)
+            res = session.post(public_url, data=public_payload)
             
             # PRIVATE REPLY SECOND
             private_url = f"https://graph.facebook.com/v19.0/{request.recipient_id}/private_replies"
-            requests.post(private_url, data=public_payload)
+            session.post(private_url, data=public_payload)
         else:
             # Revert to standard messaging as HUMAN_AGENT requires App Review approval
             send_messenger_message(request.recipient_id, ai_reply)
@@ -580,7 +585,7 @@ async def sync_leads():
     
     try:
         # We call the Apps Script with ?action=read
-        response = requests.get(f"{LEAD_SHEET_URL}?action=read", timeout=10)
+        response = session.get(f"{LEAD_SHEET_URL}?action=read", timeout=10)
         if response.status_code == 200:
             data = response.json()
             return {"threads": data.get("leads", []), "status": "success"}
@@ -1001,7 +1006,7 @@ async def process_facebook_comment(value: dict):
             "access_token": fb_page_access_token
         }
         print(f"DEBUG FB: Sending public reply to {reply_url}")
-        res_public = requests.post(reply_url, data=reply_payload)
+        res_public = session.post(reply_url, data=reply_payload)
         print(f"DEBUG FB: Public Reply Status: {res_public.status_code} - Response: {res_public.text}")
         
         # Send Private Lead Trigger via Graph API
@@ -1011,7 +1016,7 @@ async def process_facebook_comment(value: dict):
             "message": {"text": private_reply}
         }
         print(f"DEBUG FB: Sending private message to {pm_url}")
-        res_private = requests.post(pm_url, json=pm_payload)
+        res_private = session.post(pm_url, json=pm_payload)
         print(f"DEBUG FB: Private Message Status: {res_private.status_code} - Response: {res_private.text}")
         
     except Exception as e:
@@ -1039,7 +1044,7 @@ def publish_to_facebook_page(post_text: str, image_url: str = None):
                 "access_token": fb_page_access_token
             }
         
-        res = requests.post(url, data=payload)
+        res = session.post(url, data=payload)
         print(f"DEBUG: FB Publish Response: {res.text}")
         res.raise_for_status()
         return True
@@ -1117,7 +1122,7 @@ def send_messenger_message(recipient_id: str, message_text: str, messaging_type:
         payload["tag"] = tag
 
     try:
-        response = requests.post(url, headers=headers, json=payload)
+        response = session.post(url, headers=headers, json=payload)
         print(f"DEBUG: FB API status: {response.status_code}")
         print(f"DEBUG: FB API response: {response.text}")
         if response.status_code != 200:
