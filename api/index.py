@@ -723,9 +723,14 @@ async def chat(request: ChatRequest):
 
         if not response and not reply:
             print("CRITICAL: All models and fallback failed for Web UI.")
+            error_msg = f"All AI providers failed. Gemini: {last_error}"
+            if "groq" in str(last_error).lower():
+                error_msg = f"Dual AI failure. {last_error}"
+            
             if "429" in str(last_error):
-                return {"reply": "⚠️ AI QUOTA EXHAUSTED: Please wait a few minutes or upgrade your Gemini plan."}
-            raise Exception(f"All AI providers failed: {last_error}")
+                return {"reply": "⚠️ AI QUOTA EXHAUSTED: Please wait a few minutes or upgrade your Gemini plan.", "error": last_error}
+            
+            return {"reply": f"⚠️ AI ERROR: All providers failed.", "error": last_error}
 
         # Robust text extraction
         try:

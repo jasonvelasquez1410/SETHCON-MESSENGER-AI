@@ -409,7 +409,7 @@ const App = () => {
                 })
             });
             const data = await res.json();
-            const replyText = data.reply || "Omni is here but had trouble generating text. Try again?";
+            const replyText = data.reply || (data.error ? `⚠️ Backend Error: ${data.error}` : "Omni is here but had trouble generating text. Try again?");
             setMessages(prev => [...prev, { role: 'model', content: replyText }]);
         } catch (err) {
             setMessages(prev => [...prev, { role: 'model', content: "⚠️ Connection Error: Please refresh and try again." }]);
