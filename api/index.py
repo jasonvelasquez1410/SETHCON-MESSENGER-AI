@@ -646,6 +646,7 @@ async def chat(request: ChatRequest):
         else:
             dynamic_prompt = get_system_prompt(request.client_id)
         
+        reply = ""
         for model_name in potential_models:
             try:
                 print(f"DEBUG: Attempting model {model_name} for client {request.client_id}...")
@@ -704,19 +705,21 @@ async def chat(request: ChatRequest):
             raise Exception(f"All AI providers failed: {last_error}")
 
         # Robust text extraction
-        reply = ""
         try:
-            print(f"DEBUG: Extracting text from response...")
-            if response.candidates:
-                candidate = response.candidates[0]
-                if candidate.content and candidate.content.parts:
-                    reply = candidate.content.parts[0].text
-                else:
-                    print(f"DEBUG: Candidate has no parts. Finish reason: {candidate.finish_reason}")
-            
-            if not reply:
-                # Fallback to .text property
-                reply = response.text
+            if response:
+                print(f"DEBUG: Extracting text from Gemini response...")
+                if response.candidates:
+                    candidate = response.candidates[0]
+                    if candidate.content and candidate.content.parts:
+                        reply = candidate.content.parts[0].text
+                    else:
+                        print(f"DEBUG: Candidate has no parts. Finish reason: {candidate.finish_reason}")
+                
+                if not reply:
+                    # Fallback to .text property
+                    reply = response.text
+            else:
+                print(f"DEBUG: Using response from Groq (reply already set)")
         except ValueError as ve:
             print(f"DEBUG: Safety block or Value Error: {str(ve)}")
             print(f"Prompt Feedback: {response.prompt_feedback}")
