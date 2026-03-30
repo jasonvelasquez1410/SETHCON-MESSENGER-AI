@@ -664,21 +664,44 @@ async def chat(request: ChatRequest):
                 chat_session = model.start_chat(history=formatted_history)
                 response = chat_session.send_message(request.message)
                 
-                # If we get here, check if response is valid
                 if response:
                     used_model = model_name
                     print(f"DEBUG: SUCCESS with model {used_model}")
                     break
             except Exception as e:
-                print(f"DEBUG: Model {model_name} failed: {str(e)}")
-                last_error = e
+                last_error = str(e)
+                print(f"DEBUG: Model {model_name} failed: {last_error}")
+                if "429" in last_error or "quota" in last_error.lower():
+                    print("⚠️ WEB CHAT QUOTA HIT: Switching to Groq...")
+                    break
                 continue
         
-        if not response:
-            print("CRITICAL: All models failed to return a response object.")
+        # --- GROQ FALLBACK FOR WEB UI ---
+        if not response and groq_client:
+            try:
+                print(f"🚀 WEB GROQ FALLBACK: Using Llama-3.3-70b...")
+                completion = groq_client.chat.completions.create(
+                    model="llama-3.3-70b-versatile",
+                    messages=[
+                        {"role": "system", "content": dynamic_prompt},
+                        *[{"role": h.get("role", "assistant" if h.get("role")=="model" else "user"), "content": h.get("content", "")} for h in request.history],
+                        {"role": "user", "content": request.message}
+                    ],
+                    max_tokens=1000,
+                    temperature=0.7
+                )
+                # Create a mock response object or just set reply directly
+                reply = completion.choices[0].message.content
+                print(f"DEBUG: Groq fallback success for Web UI")
+            except Exception as groq_err:
+                print(f"ERROR: Web Groq fallback failed: {groq_err}")
+                last_error = f"Gemini Error: {last_error} | Groq Error: {str(groq_err)}"
+
+        if not response and not reply:
+            print("CRITICAL: All models and fallback failed for Web UI.")
             if "429" in str(last_error):
-                return {"reply": "⚠️ AI QUOTA EXHAUSTED: Gemini is rate-limiting this key. Please wait a few minutes or upgrade your Gemini plan."}
-            raise last_error if last_error else Exception("All models failed")
+                return {"reply": "⚠️ AI QUOTA EXHAUSTED: Please wait a few minutes or upgrade your Gemini plan."}
+            raise Exception(f"All AI providers failed: {last_error}")
 
         # Robust text extraction
         reply = ""
