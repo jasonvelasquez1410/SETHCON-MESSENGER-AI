@@ -25,15 +25,19 @@ try:
     LEAD_SHEET_URL = os.environ.get("LEAD_SHEET_URL", "https://script.google.com/macros/s/AKfycbzL4O5t-GRFGm9qUSNkEeMkOB51-Zfdys583PyCiZ4euoZLT0x2bkHBIcbATdATBbRR/exec")
     
     # --- GROQ FALLBACK INITIALIZATION ---
-    groq_api_key = os.environ.get("GROQ_API_KEY")
+    # Supporting both GROQ_API_KEY and the user's potential typo GROZ_API_KEY
+    groq_api_key = os.environ.get("GROQ_API_KEY") or os.environ.get("GROZ_API_KEY")
     groq_client = None
     if groq_api_key:
         try:
+            print(f"DEBUG: Found Groq Key (starts with {groq_api_key[:8]}...). Initializing...")
             from groq import Groq
             groq_client = Groq(api_key=groq_api_key.strip())
             print("SUCCESS: Groq Fallback Client Initialized.")
         except Exception as ge:
-            print(f"ERROR: Failed to initialize Groq: {ge}")
+            print(f"ERROR: Failed to initialize Groq (library might be missing or key invalid): {ge}")
+    else:
+        print("WARNING: No GROQ_API_KEY or GROZ_API_KEY found in environment.")
 
     if api_key:
         genai.configure(api_key=api_key.strip())
@@ -1204,7 +1208,7 @@ async def health():
         "build_id": BUILD_ID,
         "env_check": {
             "GEMINI_API_KEY": "SET" if os.getenv("GEMINI_API_KEY") else "MISSING",
-            "GROQ_API_KEY": "SET" if os.getenv("GROQ_API_KEY") else "MISSING",
+            "GROQ_API_KEY": "SET" if (os.getenv("GROQ_API_KEY") or os.getenv("GROZ_API_KEY")) else "MISSING",
             "FB_PAGE_ACCESS_TOKEN": "SET" if os.getenv("FB_PAGE_ACCESS_TOKEN") else "MISSING",
             "FB_VERIFY_TOKEN": "SET" if os.getenv("FB_VERIFY_TOKEN") else "MISSING",
             "MARKETING_GROUP_ID": "SET" if os.getenv("MARKETING_GROUP_ID") else "MISSING"
