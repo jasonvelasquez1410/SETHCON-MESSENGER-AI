@@ -67,7 +67,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_OMNI_V24.8_STABLE"  # Integrated Groq Fallback
+BUILD_ID = "SETHCON_OMNI_V24.9_STABLE"  # Integrated Groq Fallback
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
@@ -1179,7 +1179,7 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
                 model="llama-3.3-70b-versatile",
                 messages=[
                     {"role": "system", "content": system_instruction},
-                    *[{"role": h.get("role", "user"), "content": h.get("content", "")} for h in history],
+                    *[{"role": "assistant" if str(h.get("role", "")).lower() == "model" else "user", "content": h.get("content", "")} for h in history],
                     {"role": "user", "content": user_message}
                 ],
                 max_tokens=500,
