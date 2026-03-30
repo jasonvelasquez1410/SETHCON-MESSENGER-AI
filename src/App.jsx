@@ -390,8 +390,10 @@ const App = () => {
 
     const sendMessage = async (e) => {
         e.preventDefault();
-        if (!input.trim()) return;
-        const userMessage = { role: 'user', content: input };
+        const messageContent = input.trim();
+        if (!messageContent) return;
+        
+        const userMessage = { role: 'user', content: messageContent };
         setMessages(prev => [...prev, userMessage]);
         setInput('');
         setIsLoading(true);
@@ -401,15 +403,16 @@ const App = () => {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    message: input,
+                    message: messageContent,
                     client_id: clientConfig.id,
                     history: messages.map(m => ({ role: m.role, content: m.content }))
                 })
             });
             const data = await res.json();
-            setMessages(prev => [...prev, { role: 'model', content: data.reply }]);
+            const replyText = data.reply || "Omni is here but had trouble generating text. Try again?";
+            setMessages(prev => [...prev, { role: 'model', content: replyText }]);
         } catch (err) {
-            setMessages(prev => [...prev, { role: 'model', content: "Error connecting to AI." }]);
+            setMessages(prev => [...prev, { role: 'model', content: "⚠️ Connection Error: Please refresh and try again." }]);
         } finally {
             setIsLoading(false);
         }
@@ -450,7 +453,7 @@ const App = () => {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '15px' }}>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
                             <div>🛡️ SETHCON Admin Hub</div>
-                            <div style={{ fontSize: '9px', fontWeight: 'normal', opacity: 0.7 }}>Build: {clientConfig?.version || 'V24'}</div>
+                            <div style={{ fontSize: '9px', fontWeight: 'normal', opacity: 0.7 }}>Build: {clientConfig?.version || 'V24.3_STABLE'}</div>
                         </div>
                         <div style={{ display: 'flex', gap: '8px' }}>
                             <div style={{ fontSize: '11px', backgroundColor: clientConfig?.has_page_token ? '#10b981' : '#ef4444', color: 'white', padding: '2px 8px', borderRadius: '4px' }}>
@@ -649,7 +652,7 @@ const App = () => {
                     </div>
 
                     {/* Right: Chat UI */}
-                    <div className="admin-chat-container" style={{ width: '100%', maxWidth: '400px', flexGrow: 1, minHeight: '500px', flexShrink: 0, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
+                    <div className="admin-chat-container" style={{ width: '100%', maxWidth: '350px', flexGrow: 1, height: '400px', flexShrink: 0, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
                         <div style={{ backgroundColor: '#0f172a', color: 'white', padding: '15px', fontWeight: 'bold', textAlign: 'center', fontSize: '16px' }}>
                             🤖 Omni Command Chat
                         </div>
