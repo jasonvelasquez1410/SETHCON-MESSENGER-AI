@@ -67,7 +67,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_OMNI_V24.5_STABLE"  # Integrated Groq Fallback
+BUILD_ID = "SETHCON_OMNI_V24.8_STABLE"  # Integrated Groq Fallback
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
@@ -699,7 +699,7 @@ async def chat(request: ChatRequest):
                             model=g_model,
                             messages=[
                                 {"role": "system", "content": dynamic_prompt},
-                                *[{"role": h.get("role", "assistant" if h.get("role")=="model" else "user"), "content": h.get("content", "")} for h in request.history],
+                                *[{"role": "assistant" if str(h.get("role", "")).lower() == "model" else "user", "content": h.get("content", "")} for h in request.history],
                                 {"role": "user", "content": request.message}
                             ],
                             temperature=0.7,
