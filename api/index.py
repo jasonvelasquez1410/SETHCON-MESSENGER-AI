@@ -67,7 +67,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_OMNI_V24.2_STABLE"  # Integrated Groq Fallback
+BUILD_ID = "SETHCON_OMNI_V24.5_STABLE"  # Integrated Groq Fallback
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
@@ -688,22 +688,37 @@ async def chat(request: ChatRequest):
         # --- GROQ FALLBACK FOR WEB UI ---
         if not response and groq_client:
             try:
-                print(f"🚀 WEB GROQ FALLBACK: Using Llama-3.3-70b...")
-                completion = groq_client.chat.completions.create(
-                    model="llama-3.3-70b-versatile",
-                    messages=[
-                        {"role": "system", "content": dynamic_prompt},
-                        *[{"role": h.get("role", "assistant" if h.get("role")=="model" else "user"), "content": h.get("content", "")} for h in request.history],
-                        {"role": "user", "content": request.message}
-                    ],
-                    max_tokens=1000,
-                    temperature=0.7
-                )
-                # Create a mock response object or just set reply directly
-                reply = completion.choices[0].message.content
-                print(f"DEBUG: Groq fallback success for Web UI")
+                print(f"🚀 WEB GROQ FALLBACK: Try multiple Groq models for redundancy")
+                groq_models = ["llama-3.3-70b-versatile", "llama-3.1-70b-versatile", "llama3-70b-8192"]
+                groq_success = False
+                
+                for g_model in groq_models:
+                    try:
+                        print(f"DEBUG: Trying Groq model {g_model}...")
+                        completion = groq_client.chat.completions.create(
+                            model=g_model,
+                            messages=[
+                                {"role": "system", "content": dynamic_prompt},
+                                *[{"role": h.get("role", "assistant" if h.get("role")=="model" else "user"), "content": h.get("content", "")} for h in request.history],
+                                {"role": "user", "content": request.message}
+                            ],
+                            temperature=0.7,
+                            max_tokens=1024
+                        )
+                        reply = completion.choices[0].message.content
+                        if reply:
+                            print(f"SUCCESS: Groq replied using {g_model}")
+                            groq_success = True
+                            break
+                    except Exception as me:
+                        print(f"DEBUG: Groq model {g_model} failed: {me}")
+                        last_error = f"Groq ({g_model}) Error: {str(me)}"
+                
+                if not groq_success:
+                    raise Exception("All Groq models failed.")
+
             except Exception as groq_err:
-                print(f"ERROR: Web Groq fallback failed: {groq_err}")
+                print(f"ERROR: Groq fallback completely failed: {groq_err}")
                 last_error = f"Gemini Error: {last_error} | Groq Error: {str(groq_err)}"
 
         if not response and not reply:
