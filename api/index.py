@@ -24,6 +24,17 @@ try:
     fb_verify_token = os.environ.get("FB_VERIFY_TOKEN", "sethcon_verify_token")
     LEAD_SHEET_URL = os.environ.get("LEAD_SHEET_URL", "https://script.google.com/macros/s/AKfycbzL4O5t-GRFGm9qUSNkEeMkOB51-Zfdys583PyCiZ4euoZLT0x2bkHBIcbATdATBbRR/exec")
     
+    # --- GROQ FALLBACK INITIALIZATION ---
+    groq_api_key = os.environ.get("GROQ_API_KEY")
+    groq_client = None
+    if groq_api_key:
+        try:
+            from groq import Groq
+            groq_client = Groq(api_key=groq_api_key.strip())
+            print("SUCCESS: Groq Fallback Client Initialized.")
+        except Exception as ge:
+            print(f"ERROR: Failed to initialize Groq: {ge}")
+
     if api_key:
         genai.configure(api_key=api_key.strip())
 except Exception as e:
@@ -1099,13 +1110,34 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
         except Exception as e:
             last_error = str(e)
             print(f"DEBUG: Model {model_name} failed: {last_error}")
-            # If it's a 429 Quota error, no point in trying other models immediately
+            # If it's a 429 Quota error, break and try Groq immediately if available
             if "429" in last_error or "quota" in last_error.lower():
-                return "⚠️ AI QUOTA EXHAUSTED: Gemini is rate-limiting this key. Please wait a few minutes."
+                print("⚠️ GEMINI QUOTA HIT: Switching to Groq...")
+                break
             continue
 
-    print(f"CRITICAL: All Gemini models failed: {last_error}")
-    return f"🤖 Omni is having trouble connecting to AI. Error: {last_error[:100]}"
+    # --- GROQ FALLBACK TRIGGER ---
+    if groq_client:
+        try:
+            print("🚀 GROQ FALLBACK: Using Llama-3.3-70b...")
+            prompt_context = f"{system_instruction}\n\nUSER MESSAGE: {user_message}"
+            completion = groq_client.chat.completions.create(
+                model="llama-3.3-70b-versatile",
+                messages=[
+                    {"role": "system", "content": system_instruction},
+                    *[{"role": h.get("role", "user"), "content": h.get("content", "")} for h in history],
+                    {"role": "user", "content": user_message}
+                ],
+                max_tokens=500,
+                temperature=0.7
+            )
+            return completion.choices[0].message.content
+        except Exception as groq_err:
+            print(f"ERROR: Groq fallback also failed: {groq_err}")
+            last_error = f"Gemini Error: {last_error} | Groq Error: {str(groq_err)}"
+
+    print(f"CRITICAL: All AI providers (Gemini & Groq) failed: {last_error}")
+    return f"🤖 Omni is having extreme technical difficulty. Error: {last_error[:100]}"
 
 def send_messenger_message(recipient_id: str, message_text: str, messaging_type: str = "RESPONSE", tag: str = None):
     """Sends a message back to the user via Facebook Send API."""
@@ -1146,6 +1178,7 @@ async def health():
         "build_id": BUILD_ID,
         "env_check": {
             "GEMINI_API_KEY": "SET" if os.getenv("GEMINI_API_KEY") else "MISSING",
+            "GROQ_API_KEY": "SET" if os.getenv("GROQ_API_KEY") else "MISSING",
             "FB_PAGE_ACCESS_TOKEN": "SET" if os.getenv("FB_PAGE_ACCESS_TOKEN") else "MISSING",
             "FB_VERIFY_TOKEN": "SET" if os.getenv("FB_VERIFY_TOKEN") else "MISSING",
             "MARKETING_GROUP_ID": "SET" if os.getenv("MARKETING_GROUP_ID") else "MISSING"
