@@ -59,7 +59,7 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_OMNI_V24.1_STABLE"  # Integrated Fixes
+BUILD_ID = "SETHCON_OMNI_V24.2_STABLE"  # Integrated Groq Fallback
 CURRENT_DRAFT = None
 CURRENT_IMAGE_KEYWORD = "technology" 
 CURRENT_IMAGE_PROMPT = ""
