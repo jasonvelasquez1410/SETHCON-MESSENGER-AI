@@ -208,13 +208,6 @@ const App = () => {
             fetchKeywords();
             fetchConversations();
             fetchWeekly();
-        }, 8000); // 8s interval for weekly refresh
-
-        const interval = setInterval(() => {
-            fetchDraft();
-            fetchEvents();
-            fetchKeywords();
-            fetchConversations();
         }, 5000);
 
         // Expose to window for manual button
@@ -704,7 +697,7 @@ const App = () => {
                                 >ðŸŽ¨ Re-Tailor</button>
                             </div>
                         </div>
-Ÿ”¥ Trending</button>
+ Trending</button>
                             </div>
                         </div>
                         
