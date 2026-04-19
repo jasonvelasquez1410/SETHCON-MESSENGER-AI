@@ -1,4 +1,4 @@
-const CACHE_NAME = 'omni-ai-v1';
+const CACHE_NAME = 'receptionist-ai-v1';
 const ASSETS = [
   '/',
   '/index.html',

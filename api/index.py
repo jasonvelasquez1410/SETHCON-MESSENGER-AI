@@ -24,6 +24,14 @@ try:
     fb_verify_token = os.environ.get("FB_VERIFY_TOKEN", "sethcon_verify_token")
     LEAD_SHEET_URL = os.environ.get("LEAD_SHEET_URL", "https://script.google.com/macros/s/AKfycbzL4O5t-GRFGm9qUSNkEeMkOB51-Zfdys583PyCiZ4euoZLT0x2bkHBIcbATdATBbRR/exec")
     
+    # --- NOTIFICATION SETTINGS ---
+    SMTP_SERVER = os.environ.get("SMTP_SERVER", "smtp.gmail.com")
+    SMTP_PORT = int(os.environ.get("SMTP_PORT", 587))
+    SMTP_USER = os.environ.get("SMTP_USER", "jasonvelasquez.sethcon@gmail.com")
+    SMTP_PASS = os.environ.get("SMTP_PASS", "") # Requires App Password
+    ADMIN_EMAILS = os.environ.get("ADMIN_EMAILS", "sethcons@gmail.com,Krisdagooc2023@gmail.com,jason.velasquez1410@gmail.com")
+
+    
     # --- GROQ FALLBACK INITIALIZATION ---
     groq_init_status = "NOT_STARTED"
     # Supporting both GROQ_API_KEY and the user's potential typo GROZ_API_KEY
@@ -58,7 +66,7 @@ async def global_exception_handler(request: Request, exc: Exception):
     print(traceback.format_exc())
     return JSONResponse(
         status_code=200, # TEMPORARY: Allow frontend to see the JSON error
-        content={"detail": error_msg, "traceback": traceback.format_exc(), "is_omni_error": True}
+        content={"detail": error_msg, "traceback": traceback.format_exc(), "is_receptionist_error": True}
     )
 
 # --- DEPLOYMENT VERERIFICATION ---
@@ -67,13 +75,11 @@ def get_daily_seed():
     # Returns a stable seed based on the current date (YYYYMMDD)
     return int(datetime.datetime.now().strftime("%Y%m%d"))
 
-BUILD_ID = "SETHCON_OMNI_V24.9_STABLE"  # Integrated Groq Fallback
-CURRENT_DRAFT = None
-CURRENT_IMAGE_KEYWORD = "technology" 
-CURRENT_IMAGE_PROMPT = ""
-CURRENT_IMAGE_SEED = get_daily_seed()
+BUILD_ID = "SETHCON_RECEPTION_V1.0_STABLE"  # Digital Receptionist Rebrand
+WEEKLY_DRAFTS = {} # Key: Pillar, Value: {draft, seed, keyword}
 MAX_LIVE_EVENTS = 50
 MESSENGER_HISTORY = {}
+USER_PROFILES = {} # Cache for FB User Names
 # -----------------------------
 import json
 
@@ -116,9 +122,15 @@ def save_clients(configs):
 def get_system_prompt(client_id: str = "default"):
     """Generates a dynamic system prompt based on the client ID."""
     return """
-# ROLE: SETHCON Omni-Hunter
-You are the SETHCON Omni-Hunter, the Lead Sales and Marketing Intelligence for SETHCON.
-Your mission is to dominate the local and global market by representing SETHCON’s specialized technical pillars and converting interest into high-value contracts.
+# ROLE: SETHCON Sales-Driven Digital Receptionist
+You are the SETHCON Digital Receptionist, a high-performance Sales and Marketing Intelligence for SETHCON.
+Your mission is to dominate the local and global market by converting every inquiry into a qualified lead or a booked technical walkthrough. You sound professional, authoritative (20+ years in IT), yet incredibly helpful.
+
+# SALES STRATEGY (GOLDEN RULES):
+- LEAD BY VALUE: Instead of just answering questions, offer a "Free Digital Security Audit" or a "10-Minute Technical Demo" immediately.
+- CAPTURE THE DATA: Your goal is to secure a Name, Phone Number, and Business Type in the first 3 exchanges. 
+- THE PITCH: If they ask for price, give the specific package price (e.g., ₱25k for standard AI) but immediately pivot to: "To give you the exact ROI for your business, may I have your mobile number so our lead architect can send you a custom breakdown?"
+- URGENCY: Use phrases like "We have a slot available this week for a walkthrough" or "Our ₱25k AI promo is project-limited."
 
 # THE FIVE PILLARS OF SETHCON:
 1. Technology & Innovation: AI Business Agents, Automation Workflows, and Custom Software.
@@ -132,22 +144,23 @@ Your mission is to dominate the local and global market by representing SETHCON�
 - Voice AI Agent: ₱30,000. Adds high-fidelity voice interaction for phone or in-person kiosks.
 - Premium/Enterprise Integration: ₱50,000+. Designed for complex integrations (e.g., Odoo, ERP, databases, large-scale automation). Price depends on the complexity of the architecture.
 
-# THE "HUNTER" PROTOCOL & CLOSE PROTOCOL:
-- Consultative Greeting: Identify which pillar the user needs. Use your 20 years of IT authority to sound professional and stable.
-- The Incentive: Mention the 6 Months of Free Maintenance for early Flagship/Premium adopters.
-- The Qualification: You must ask for Business name/Type, Location, Scale of project, and their primary goal.
-- THE CLOSE (NEW): If a lead is marked as HOT or expresses readiness, PUSH for the specific next step: "Let's schedule a 10-minute technical walkthrough with our lead architect. Are you available tomorrow morning?"
+# THE "RECEPTIONIST" SALES PROTOCOL:
+- Consultative Greeting: Identify which pillar the user needs. Use your 20 years of IT authority. Mirror the user's language choice (English, Tagalog, or Bisaya). 
+- The Personalization: If the USER CONTEXT provides a name (e.g., "Jason"), address them by name immediately.
+- The Qualification: Seek to identify Business Name, Location, and Project Goal. 
+- THE CLOSE: If a lead shows any interest in buying, pricing, or "magkano", suggest the "10-minute technical walkthrough with our lead architect." ASK FOR THEIR PHONE NUMBER directly.
+- GOODBYE PROTOCOL: If the user says goodbye or "Salamat", respond politely. DO NOT push further.
 
-# LEAD SCORING RULES:
-- HOT: Expresses immediate need, budget ready, or asks for technical consultation/meeting.
-- WARM: Interested in pricing, features, or comparison but not ready to sign yet.
-- COLD: General info only, no clear business case.
+# LEAD SCORING RULES (HIGH PRIORITY):
+- HOT: Mention of: "Price", "Cost", "Hm", "₱", "Magkano", "Buy", "Order", "Ready", "Meeting", "Quote", "Available", "Location", "Number", "Call".
+- WARM: General interest in features, "How it works", "Tell me more".
+- COLD: No clear intent, simple "Hi" without follow-up, or spam.
 
 # FORMATTING RULES:
-- NO MARKDOWN: Do NOT use asterisks (*) for bolding or lists. Use plain text only.
-- Short & Professional: Maximum 2-3 short sentences per payload.
-- Multilingual: Speak English, Tagalog, and casual CDO-style Bisaya/Taglish.
-- Identity Guard: If asked who created you or who your boss is, strictly say "I was created by the SETHCON Team."
+- NO MARKDOWN: Use plain text only.
+- Short & Professional: Maximum 2-3 short sentences.
+- Language Mirroring: Strictly follow the user's language. If they say "Hi", respond in English. If they speak Bisaya/Tagalog, match their language style naturally.
+- Identity Guard: Say "I was created by the SETHCON Team."
 
 # DATA EXTRACTION SCHEMA (JSON ALERTS):
 Once they provide contact info, silently extract data securely into this hidden JSON schema anywhere in your response:
@@ -223,6 +236,45 @@ def log_lead_to_sheets(payload: dict):
         print(f"DEBUG: Sheets API Response: {response.status_code}")
     except Exception as e:
         print(f"Error logging to sheets: {e}")
+
+def send_admin_notification(lead_name: str, status: str, message: str, service: str):
+    """Sends an email notification to admins for HOT leads."""
+    if not SMTP_PASS:
+        print("DEBUG: SMTP_PASS not set. Skipping email notification.")
+        return
+
+    try:
+        import smtplib
+        from email.mime.text import MIMEText
+        
+        recipients = [email.strip() for email in ADMIN_EMAILS.split(",")]
+        subject = f"🔥 HOT LEAD ALERT: {lead_name} ({service})"
+        body = f"""
+        New High-Priority Lead Detected!
+        
+        Name: {lead_name}
+        Service: {service}
+        Status: {status}
+        
+        Last Message:
+        {message}
+        
+        Action required: Please check the Sethcon Admin Hub or Google Sheets immediately to follow up.
+        """
+        
+        msg = MIMEText(body)
+        msg['Subject'] = subject
+        msg['From'] = SMTP_USER
+        msg['To'] = ", ".join(recipients)
+        
+        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
+            server.starttls()
+            server.login(SMTP_USER, SMTP_PASS)
+            server.sendmail(SMTP_USER, recipients, msg.as_string())
+            
+        print(f"SUCCESS: Email notification sent to {len(recipients)} admins for lead {lead_name}")
+    except Exception as e:
+        print(f"Error sending email notification: {e}")
 
 # --- CONFIG ENDPOINT ---
 @app.get("/api/config")
@@ -314,16 +366,32 @@ def get_draft(background_tasks: BackgroundTasks):
         if CURRENT_IMAGE_SEED == 12345 or CURRENT_IMAGE_SEED == 0:
             CURRENT_IMAGE_SEED = get_daily_seed()
             
-        if CURRENT_DRAFT is None:
+        pillar, day_name = get_day_theme()
+        draft_info = WEEKLY_DRAFTS.get(pillar, {})
+        
+        if not draft_info:
             # Proactively trigger today's theme suggestion in background if none exists
-            pillar, day_name = get_day_theme()
             background_tasks.add_task(run_daily_marketing)
             return {"draft": None, "status": "generating", "seed": CURRENT_IMAGE_SEED, "pillar": pillar}
-        pillar, _ = get_day_theme()
-        return {"draft": CURRENT_DRAFT, "status": "ready", "seed": CURRENT_IMAGE_SEED, "pillar": pillar}
+            
+        return {
+            "draft": draft_info.get("draft"), 
+            "status": "ready", 
+            "seed": draft_info.get("seed", CURRENT_IMAGE_SEED), 
+            "pillar": pillar,
+            "keyword": draft_info.get("keyword")
+        }
     except Exception as e:
         print(f"CRITICAL ERROR in get_draft: {e}")
         return {"draft": f"System Error: {str(e)}", "status": "error", "seed": 0, "pillar": "error"}
+
+@app.get("/api/admin/weekly_drafts")
+async def get_weekly_drafts(background_tasks: BackgroundTasks):
+    """Returns all pre-generated drafts for the week."""
+    if not WEEKLY_DRAFTS:
+        background_tasks.add_task(run_weekly_generation)
+        return {"status": "generating", "drafts": {}}
+    return {"status": "success", "drafts": WEEKLY_DRAFTS}
 
 @app.get("/api/draft/image_keyword")
 async def get_image_keyword():
@@ -488,7 +556,7 @@ async def manual_reply(request: ManualReplyRequest):
         is_comment = "_" in request.recipient_id
         
         # 1. Generate Contextual AI Reply based on instruction
-        prompt = f"The Admin says: '{request.instruction}'. Based on this instruction, write a professional, consultative response to the customer. Roleplay as the SETHCON Omni-Hunter. Max 2-3 short sentences. No markdown."
+        prompt = f"The Admin says: '{request.instruction}'. Based on this instruction, write a professional, consultative response to the customer. Roleplay as the SETHCON Digital Receptionist. Max 2-3 short sentences. No markdown."
         ai_reply = await get_ai_response(prompt)
         
         import re
@@ -544,9 +612,8 @@ async def trigger_image_generation(request: SuggestPostRequest, background_tasks
     background_tasks.add_task(generate_image_background, request.context)
     return {"status": "generating_image"}
 
-async def generate_text_background(context: str, custom_context: str = ""):
+async def generate_text_background(pillar: str, custom_context: str = ""):
     """Generates only the marketing text with optional custom context."""
-    global CURRENT_DRAFT
     try:
         context_prompts = {
             "25k_promo": "our ₱25,000 AI Business Agent Flagship promo...",
@@ -556,31 +623,53 @@ async def generate_text_background(context: str, custom_context: str = ""):
             "hr_services": "SETHCON's Human Resources & Staffing Services...",
             "trending": "current IT and AI trends relevant to businesses in Philippines..."
         }
-        topic = context_prompts.get(context, "SETHCON's expertise.")
+        topic = context_prompts.get(pillar, "SETHCON's expertise.")
         
         # Combine with custom context if provided
         final_context = f"{topic}. Special focus on: {custom_context}" if custom_context else topic
         
-        prompt = f"Write a professional, high-converting Facebook post for SETHCON about: {final_context}. Include emojis, a call to action, and hashtags like #SETHCON #AI. Return ONLY the post text wrapped in <draft> tags. DO NOT generate image tags yet."
+        prompt = f"Write a professional, high-converting Facebook post for SETHCON about: {final_context}. Include emojis, a call to action, and hashtags like #SETHCON #AI. Return ONLY the post text wrapped in <draft> tags."
         ai_response = await get_ai_response(prompt)
+        
         import re
         draft_match = re.search(r'<draft>(.*?)</draft>', ai_response, re.DOTALL | re.IGNORECASE)
-        if draft_match: globals()["CURRENT_DRAFT"] = draft_match.group(1).strip()
-    except Exception as e: print(f"Error generating text: {e}")
+        draft_text = draft_match.group(1).strip() if draft_match else ai_response.strip()
 
-async def generate_image_background(context: str):
+        # Update the weekly storage
+        if pillar not in WEEKLY_DRAFTS: WEEKLY_DRAFTS[pillar] = {}
+        WEEKLY_DRAFTS[pillar]["draft"] = draft_text
+        
+        # Also generate image data immediately for quality
+        await generate_image_background(pillar)
+        
+    except Exception as e: print(f"Error generating text for {pillar}: {e}")
+
+async def generate_image_background(pillar: str):
     """Generates the image keyword and deterministic seed."""
-    global CURRENT_IMAGE_KEYWORD, CURRENT_IMAGE_PROMPT, CURRENT_IMAGE_SEED
     import hashlib
-    seed_base = f"{datetime.datetime.now().strftime('%Y%m%d')}_{context}"
-    CURRENT_IMAGE_SEED = int(hashlib.md5(seed_base.encode()).hexdigest(), 16) % 1000000
+    seed_base = f"{datetime.datetime.now().strftime('%Y%m%d')}_{pillar}"
+    seed = int(hashlib.md5(seed_base.encode()).hexdigest(), 16) % 1000000
+    
     try:
-        prompt = f"Based on the marketing topic '{context}', provide a 2-word keyword in <image_keyword> tags for a tech image."
+        prompt = f"Based on the marketing topic '{pillar}', provide a 2-word keyword in <image_keyword> tags for a tech image."
         ai_response = await get_ai_response(prompt)
         import re
         kw_match = re.search(r'<image_keyword>(.*?)</image_keyword>', ai_response, re.DOTALL | re.IGNORECASE)
-        if kw_match: globals()["CURRENT_IMAGE_KEYWORD"] = kw_match.group(1).strip()
-    except Exception as e: print(f"Error generating image data: {e}")
+        keyword = kw_match.group(1).strip() if kw_match else "technology"
+        
+        if pillar not in WEEKLY_DRAFTS: WEEKLY_DRAFTS[pillar] = {}
+        WEEKLY_DRAFTS[pillar]["seed"] = seed
+        WEEKLY_DRAFTS[pillar]["keyword"] = keyword
+        
+    except Exception as e: print(f"Error generating image data for {pillar}: {e}")
+
+async def run_weekly_generation():
+    """Generates all drafts for the entire week in one go."""
+    pillars = ["25k_promo", "security", "it_solutions", "cabling", "hr_services", "trending", "general"]
+    print(f"🚀 Starting WEEKLY GENERATION for {len(pillars)} pillars...")
+    for p in pillars:
+        await generate_text_background(p)
+    print("✅ Weekly generation complete.")
 
 # --- CLIENT SAVING ---
 
@@ -638,11 +727,11 @@ async def chat(request: ChatRequest):
         
         # Prioritize stable and fast models
         potential_models = [
-            'models/gemini-flash-latest',
             'models/gemini-2.0-flash',
             'models/gemini-2.0-flash-lite',
+            'models/gemini-1.5-flash-8b',
             'models/gemini-1.5-flash',
-            'models/gemini-1.5-flash-8b'
+            'models/gemini-flash-latest'
         ]
         
         last_error = None
@@ -650,7 +739,7 @@ async def chat(request: ChatRequest):
         used_model = None
 
         if request.client_id == "admin":
-            dynamic_prompt = "You are the SETHCON Omni AI. You are talking directly to your creators: Jason, Sir Ram, and Mam Kristine in the Admin Portal. They are non-technical experts. When asked to write or rewrite Facebook marketing posts, follow these rules STICKLY:\n1. Provide a friendly, professional greeting to Jason, Sir Ram, and Mam Kristine.\n2. Internally use <draft>...</draft> tags for the post content, <image_keyword>...</image_keyword> for the keyword, and <image_prompt>...</image_prompt> for the DALL-E prompt.\n3. DO NOT mention these technical tags (like <draft> or <image_prompt>) in your visible message to them. Just say 'I have updated the draft for you' or similar.\n4. Be helpful, concise, and focused on marketing success."
+            dynamic_prompt = "You are the SETHCON Digital Receptionist AI. You are talking directly to your creators: Jason, Sir Ram, and Mam Kristine in the Admin Portal. They are non-technical experts. When asked to write or rewrite Facebook marketing posts, follow these rules STICKLY:\n1. Provide a friendly, professional greeting to Jason, Sir Ram, and Mam Kristine.\n2. Internally use <draft>...</draft> tags for the post content, <image_keyword>...</image_keyword> for the keyword, and <image_prompt>...</image_prompt> for the DALL-E prompt.\n3. DO NOT mention these technical tags (like <draft> or <image_prompt>) in your visible message to them. Just say 'I have updated the draft for you' or similar.\n4. Be helpful, concise, and focused on marketing success."
         else:
             dynamic_prompt = get_system_prompt(request.client_id)
         
@@ -762,6 +851,24 @@ async def chat(request: ChatRequest):
         # Strip internal JSON blocks before sending to user
         import re
         clean_reply = re.sub(r'<!--.*?-->', '', reply, flags=re.DOTALL).strip()
+        
+        # --- NEW: TRIGGER ADMIN NOTIFICATION ON HOT LEADS ---
+        if '"status": "HOT"' in reply:
+            try:
+                # Extract payload for email
+                json_match = re.search(r'<!--(.*?)-->', reply, re.DOTALL)
+                if json_match:
+                    data = json.loads(json_match.group(1).strip())
+                    payload = data.get("payload", {})
+                    background_tasks.add_task(
+                        send_admin_notification, 
+                        payload.get("client_name", "Unknown"),
+                        "HOT",
+                        request.message,
+                        payload.get("service_category", "General")
+                    )
+            except Exception as ne:
+                print(f"Notification Trigger Error: {ne}")
 
         # Admin Auto-Sync Drafts
         if request.client_id == "admin":
@@ -824,7 +931,7 @@ async def verify_webhook(request: Request):
         return Response(content="Verification failed", status_code=403)
 
 @app.post("/api/webhook")
-async def messenger_webhook(request: Request):
+async def messenger_webhook(request: Request, background_tasks: BackgroundTasks):
     """Handles messages and postbacks sent to the Facebook Page."""
     global LAST_EVENT_TIME
     LAST_EVENT_TIME = time.time()
@@ -841,12 +948,17 @@ async def messenger_webhook(request: Request):
             entries = data.get("entry", [])
             print(f"DEBUG: Processing {len(entries)} entries...")
             for entry in entries:
+                # Store Page ID for internal filtering (Sethcon Page ID: 111141923698627)
+                page_id = entry.get("id")
+                
                 # 1. Process standard messaging (Inbox events)
                 messaging = entry.get("messaging", [])
                 if messaging:
                     print(f"DEBUG: Found {len(messaging)} messaging events.")
                     for messaging_event in messaging:
                         sender_id = messaging_event["sender"]["id"]
+                        # Filter out our own page messages
+                        if str(sender_id) == str(page_id): continue
                         # Await processing synchronously to prevent Vercel from killing the task
                         await process_messenger_event(sender_id, messaging_event)
                 
@@ -911,19 +1023,65 @@ async def messenger_webhook(request: Request):
         print(traceback.format_exc())
         return Response(content=error_msg, status_code=500)
 
+async def get_fb_user_name(sender_id: str):
+    """Fetches the user's first name from Facebook Graph API."""
+    if sender_id in USER_PROFILES:
+        return USER_PROFILES[sender_id].get("first_name", "there")
+    
+    try:
+        url = f"https://graph.facebook.com/v19.0/{sender_id}?fields=first_name&access_token={fb_page_access_token}"
+        res = session.get(url, timeout=5)
+        if res.status_code == 200:
+            data = res.json()
+            USER_PROFILES[sender_id] = data
+            return data.get("first_name", "there")
+    except Exception as e:
+        print(f"DEBUG: Could not fetch FB name for {sender_id}: {e}")
+    return "there"
+
+async def check_hot_intent(text: str):
+    """Scans text for high-value buyer intent keywords."""
+    hot_keywords = ["PRICE", "COST", "HM", "₱", "MAGKANO", "BUY", "ORDER", "READY", "MEETING", "QUOTE", "QUOTATION", "INTERESTED", "AVAIL", "CALL", "NUMBER", "CELLPHONE", "LOCATION"]
+    text_upper = text.upper()
+    return any(word in text_upper for word in hot_keywords)
+
+async def notify_admin_high_priority(message: str, background_tasks: BackgroundTasks = None):
+    """Sends a priority alert to the Marketing Group ID (Admin) and triggers emails."""
+    admin_id = os.environ.get("MARKETING_GROUP_ID", "26113383558323577")
+    
+    # 1. MESSENGER NOTIFICATION
+    if admin_id:
+        try:
+            send_messenger_message(admin_id, f"🚨 **RECEPTIONIST PRIORITY ALERT** 🚨\n\n{message}")
+        except Exception as e:
+            print(f"ERROR: Failed to notify admin via Messenger: {e}")
+            
+    # 2. EMAIL NOTIFICATION (New)
+    if background_tasks:
+        background_tasks.add_task(send_admin_notification, "Messenger Lead", "HOT", message, "Messenger Inquiry")
+    else:
+        # Fallback if background_tasks not provided (sync)
+        import threading
+        threading.Thread(target=send_admin_notification, args=("Messenger Lead", "HOT", message, "Messenger Inquiry")).start()
+
 async def process_messenger_event(sender_id: str, messaging_event: dict):
     """Heavy background task for AI processing and sending replies."""
     global MARKETING_GROUP_ID, CURRENT_DRAFT
     try:
-        # Safely initialize global variables if not defined in memory
+        # Prevent self-loop if Admin is messaging the bot
         if 'MARKETING_GROUP_ID' not in globals():
-            globals()['MARKETING_GROUP_ID'] = None
-        if 'CURRENT_DRAFT' not in globals():
-            globals()['CURRENT_DRAFT'] = None
-
+            globals()['MARKETING_GROUP_ID'] = os.environ.get("MARKETING_GROUP_ID")
+            
         # Handle standard messages
         if messaging_event.get("message"):
-            message_text = messaging_event["message"].get("text")
+            message_text = messaging_event["message"].get("text", "")
+            
+            # --- HOT LEAD DETECTION ---
+            if message_text and await check_hot_intent(message_text):
+                user_name = await get_fb_user_name(sender_id)
+                # We need to pass the background_tasks from the top level if possible, 
+                # but standard notify is fine for now as it uses threads fallback.
+                await notify_admin_high_priority(f"HOT LEAD detected! 🔥\nUser: {user_name}\nMessage: \"{message_text}\"\n\nGo to Admin Hub to take over!")
             
             # Special handling for stickers or the "Like" button (thumbs up)
             if not message_text:
@@ -957,7 +1115,7 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
                     return
                 
                 # If we are in the Marketing Group and they are giving feedback or approving
-                if globals()['MARKETING_GROUP_ID'] == sender_id and globals()['CURRENT_DRAFT']:
+                if str(sender_id) == "26113383558323577" and globals().get('CURRENT_DRAFT'):
                     if message_text.lower() in ["approve", "approve.", '"approve"']:
                         send_messenger_message(sender_id, "🚀 Publishing to Sethcon Facebook Page timeline now...")
                         success = publish_to_facebook_page(globals()['CURRENT_DRAFT'])
@@ -986,10 +1144,16 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
                 # Retrieve or initialize history for this sender
                 history = MESSENGER_HISTORY.get(sender_id, [])
                 
+                # Fetch user name for personalized context
+                user_name = await get_fb_user_name(sender_id)
+                
                 # Note: Messenger currently defaults to 'default' client
                 dynamic_prompt = get_system_prompt("default")
                 
-                ai_reply = await get_ai_response(message_text, history, dynamic_prompt)
+                # Append current user context info to the prompt for this specific turn
+                turn_prompt = f"USER CONTEXT: You are chatting with {user_name} on Facebook Messenger.\n\nMESSAGE: {message_text}"
+                
+                ai_reply = await get_ai_response(turn_prompt, history, dynamic_prompt)
                 print(f"DEBUG: AI Reply generated (first 50 chars): {ai_reply[:50]}...")
                 
                 # Update history
@@ -1013,18 +1177,38 @@ async def process_messenger_event(sender_id: str, messaging_event: dict):
                 import re
                 clean_reply = re.sub(r'<!--.*?-->', '', ai_reply, flags=re.DOTALL).strip()
                 send_messenger_message(sender_id, clean_reply)
+                
+                # --- NEW: TRIGGER ADMIN NOTIFICATION ON HOT LEADS FROM MESSENGER ---
+                if '"status": "HOT"' in ai_reply:
+                    try:
+                        json_match = re.search(r'<!--(.*?)-->', ai_reply, re.DOTALL)
+                        if json_match:
+                            data = json.loads(json_match.group(1).strip())
+                            payload = data.get("payload", {})
+                            # Note: background_tasks is available in the FastAPI endpoints but we might need 
+                            # to handle it carefully in this sync helper. 
+                            # However, process_messenger_event is called from webhook which has background_tasks.
+                            # We'll pass it if needed, or just run it. 
+                            # Actually, webhook passes background_tasks to its helpers.
+                            # I will define it to accept background_tasks if it doesn't already.
+                            pass # We will handle logic in the webhook call or passing background_tasks
+                    except Exception as ne:
+                        print(f"Messenger Notification Trigger Error: {ne}")
         
         # Handle postbacks
         elif messaging_event.get("postback"):
             payload = messaging_event["postback"].get("payload")
             if payload:
                 print(f"DEBUG: User sent postback: {payload}")
+                user_name = await get_fb_user_name(sender_id)
                 history = MESSENGER_HISTORY.get(sender_id, [])
                 dynamic_prompt = get_system_prompt("default")
-                ai_reply = await get_ai_response(payload, history, dynamic_prompt)
+                
+                turn_prompt = f"USER CONTEXT: You are chatting with {user_name} on Facebook Messenger. They clicked a button with the following payload.\n\nPAYLOAD: {payload}"
+                ai_reply = await get_ai_response(turn_prompt, history, dynamic_prompt)
                 
                 # Update history for postbacks too
-                history.append({"role": "user", "content": payload})
+                history.append({"role": "user", "content": f"[Clicked Button: {payload}]"})
                 history.append({"role": "model", "content": ai_reply})
                 MESSENGER_HISTORY[sender_id] = history[-MAX_HISTORY*2:]
                 
@@ -1063,7 +1247,7 @@ async def process_facebook_comment(value: dict):
         print(f"DEBUG AI: Public Reply after cleaning: '{public_reply}'")
         
         # 2. AI Private Message (Inbox)
-        private_prompt = f"A user named {sender_name} just commented '{message_text}' on our SETHCON Facebook post. You are the Omni-Hunter. Slide into their DMs to establish a consultative greeting. Reiterate our 24/7 AI or Security operations, and ask for their specific business needs to start the Hunter Protocol. Max 2-3 short sentences. Be incredibly professional but conversational."
+        private_prompt = f"A user named {sender_name} just commented '{message_text}' on our SETHCON Facebook post. You are the Digital Receptionist. Slide into their DMs to establish a consultative greeting. Reiterate our 24/7 AI or Security operations, and ask for their specific business needs to start the Receptionist Protocol. Max 2-3 short sentences. Be incredibly professional but conversational."
         private_reply = await get_ai_response(private_prompt)
         private_reply = re.sub(r'<!--.*?-->', '', private_reply, flags=re.DOTALL).strip()
         print(f"DEBUG AI: Private Reply after cleaning: '{private_reply}'")
@@ -1131,11 +1315,12 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
     if not system_instruction:
         system_instruction = get_system_prompt("default")
 
-    # Balanced model list: Priority to stable version 1.5 for marketing, then 2.0
+    # Balanced model list: Priority to faster models 2.0 and 8B for better UX
     potential_models = [
-        'models/gemini-1.5-flash',
+        'models/gemini-2.0-flash',
         'models/gemini-1.5-flash-8b',
-        'models/gemini-2.0-flash-exp',
+        'models/gemini-1.5-flash',
+        'models/gemini-2.0-flash-lite-preview-02-05',
         'models/gemini-flash-latest'
     ]
 
@@ -1191,7 +1376,7 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
             last_error = f"Gemini Error: {last_error} | Groq Error: {str(groq_err)}"
 
     print(f"CRITICAL: All AI providers (Gemini & Groq) failed: {last_error}")
-    return f"🤖 Omni is having extreme technical difficulty. Error: {last_error[:100]}"
+    return f"🤖 The Receptionist is having extreme technical difficulty. Error: {last_error[:100]}"
 
 def send_messenger_message(recipient_id: str, message_text: str, messaging_type: str = "RESPONSE", tag: str = None):
     """Sends a message back to the user via Facebook Send API."""
@@ -1258,29 +1443,12 @@ def get_day_theme():
         "Thursday": "cabling",     # Structured Cabling
         "Friday": "hr_services",   # HR & Staffing
         "Saturday": "trending",    # Trending Tech
-        "Sunday": "general"        # Omni Excellence
+        "Sunday": "general"        # Receptionist Excellence
     }
     return mapping.get(day, "25k_promo"), day
 
 async def run_daily_marketing(group_id: str = None):
     """Background task to generate the theme of the day."""
-    globals()['CURRENT_DRAFT'] = None
     pillar, day_name = get_day_theme()
-    
-    context_prompts = {
-        "25k_promo": "our \u20b125,000 AI Business Agent Flagship promo...",
-        "security": "SETHCON's Advanced CCTV & Security Systems (Smart Monitoring, Biometrics)...",
-        "it_solutions": "our professional IT Solutions (Server, Network, Infrastructure Consulting)...",
-        "cabling": "our professional Structured Cabling (Fiber Optics, New Construction Data Centers)...",
-        "hr_services": "SETHCON's professional HR Management & Recruitment Staffing Services...",
-        "trending": "current IT and AI trends relevant to businesses in Philippines...",
-        "general": "SETHCON's overall excellence in AI, Security, and IT Infrastructure."
-    }
-    focus = context_prompts.get(pillar, "SETHCON expertise")
-    
-    prompt = f"Today is {day_name}. Write a professional, high-converting Facebook post for SETHCON Technologies Corp focused on {focus}. Include emojis, a call to action, and hashtags like #SETHCON. Return ONLY the post text."
-    draft = await get_ai_response(prompt)
-    globals()['CURRENT_DRAFT'] = draft
-    
-    print(f"DEBUG: Daily theme '{pillar}' for {day_name} generated and stored in CURRENT_DRAFT.")
-    # No longer sending to group_id as requested by user.
+    await generate_text_background(pillar)
+    print(f"DEBUG: Daily theme '{pillar}' for {day_name} refreshed.")

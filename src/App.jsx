@@ -41,6 +41,8 @@ const App = () => {
     const [viewMode, setViewMode] = useState('list'); // 'list' or 'pipeline' (CRM)
     const [updatingStage, setUpdatingStage] = useState(null); // ID of lead being updated
     const [configError, setConfigError] = useState(null); // NEW: Track config loading failures
+    const [weeklyDrafts, setWeeklyDrafts] = useState({}); // NEW: Multi-pillar scheduler
+    const [isGeneratingWeekly, setIsGeneratingWeekly] = useState(false);
 
     // Builder State
     const [builderData, setBuilderData] = useState({
@@ -70,9 +72,9 @@ const App = () => {
             if (!res.ok) throw new Error(`Server returned ${res.status}: ${res.statusText}`);
             
             const theme = await res.json();
-            if (theme.is_omni_error) {
+            if (theme.is_receptionist_error) {
                 console.error("DIAGNOSTIC BACKEND ERROR:", theme);
-                setConfigError(`[OMNI-ERROR] ${theme.detail}\n\nTraceback:\n${theme.traceback}`);
+                setConfigError(`[RECEPTIONIST-ERROR] ${theme.detail}\n\nTraceback:\n${theme.traceback}`);
                 return;
             }
             setClientConfig(theme);
@@ -154,6 +156,13 @@ const App = () => {
             } catch (e) { }
         };
 
+        const fetchWeekly = async () => {
+            try {
+                const res = await fetch('/api/admin/weekly_drafts');
+                const data = await res.json();
+                if (data.drafts) setWeeklyDrafts(data.drafts);
+            } catch (e) { }
+        };
         fetchDraft();
         fetchEvents();
         const fetchKeywords = async () => {
@@ -183,7 +192,7 @@ const App = () => {
                 setApiErrors(data.errors || []);
                 setHasPageToken(data.has_page_token !== false);
                 if (data.token_status) setTokenStatus(data.token_status);
-                if (data.debug_info) window.omniDebug = data.debug_info;
+                if (data.debug_info) window.receptionistDebug = data.debug_info;
             } catch (e) { }
             if (manual) setIsRefreshing(false);
         };
@@ -191,6 +200,15 @@ const App = () => {
         fetchKeywords();
         fetchAllClients();
         fetchConversations();
+        fetchWeekly();
+
+        const interval = setInterval(() => {
+            fetchDraft();
+            fetchEvents();
+            fetchKeywords();
+            fetchConversations();
+            fetchWeekly();
+        }, 8000); // 8s interval for weekly refresh
 
         const interval = setInterval(() => {
             fetchDraft();
@@ -264,7 +282,7 @@ const App = () => {
             });
             const data = await res.json();
             if (data.status === 'success') {
-                alert("Omni sent the reply!");
+                alert("Receptionist sent the reply!");
                 if (window.refreshLeads) window.refreshLeads();
             } else {
                 const errorMsg = data.error || (data.fb_response?.error?.message) || "Unknown Error";
@@ -409,7 +427,7 @@ const App = () => {
                 })
             });
             const data = await res.json();
-            let replyText = data.reply || "Omni is here but had trouble generating text. Try again?";
+            let replyText = data.reply || "Receptionist is here but had trouble generating text. Try again?";
             if (data.error) replyText = `⚠️ Dual-AI Failure\n\nReason: ${data.error}`;
             setMessages(prev => [...prev, { role: 'model', content: replyText }]);
         } catch (err) {
@@ -438,7 +456,7 @@ const App = () => {
                     ) : (
                         <>
                             <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '40px', height: '40px', animation: 'spin 1s linear infinite', margin: '0 auto 20px auto' }}></div>
-                            <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Initializing Omni-Hunter...</div>
+                            <div style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Initializing Digital Receptionist...</div>
                             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '8px' }}>Authenticating Sethcon Systems</div>
                         </>
                     )}
@@ -505,7 +523,7 @@ const App = () => {
                                 ) : (
                                     <div style={{ textAlign: 'center', padding: '20px' }}>
                                         <div className="spinner" style={{ border: '4px solid #f3f3f3', borderTop: '4px solid #3b82f6', borderRadius: '50%', width: '30px', height: '30px', animation: 'spin 1s linear infinite', margin: '0 auto 10px auto' }}></div>
-                                        <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Omni is preparing today's {new Date().toLocaleDateString('en-US', { weekday: 'long' })} focus draft...</span>
+                                        <span style={{color: '#94a3b8', fontStyle: 'italic'}}>Receptionist is preparing today's {new Date().toLocaleDateString('en-US', { weekday: 'long' })} focus draft...</span>
                                     </div>
                                 )}
                             </div>
@@ -535,7 +553,7 @@ const App = () => {
                             {imageSeed === -1 && (
                                 <div style={{ height: '200px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', backgroundColor: '#f1f5f9' }}>
                                     <div className="spinner" style={{ border: '3px solid #cbd5e1', borderTop: '3px solid #3b82f6', borderRadius: '50%', width: '24px', height: '24px', animation: 'spin 1s linear infinite', marginBottom: '10px' }}></div>
-                                    <span style={{ fontSize: '12px', color: '#64748b' }}>Omni is selecting the perfect AI visual...</span>
+                                    <span style={{ fontSize: '12px', color: '#64748b' }}>Receptionist is selecting the perfect AI visual...</span>
                                 </div>
                             )}
 
@@ -599,45 +617,94 @@ const App = () => {
                             </div>
                             {customImageUrl && (
                                 <button onClick={() => setCustomImageUrl('')} style={{ padding: '10px', color: '#ef4444', border: 'none', background: 'none', cursor: 'pointer', fontSize: '18px' }}>✕</button>
-                            )}
-                        </div>
-
-
-                         {/* MARKETING STRATEGY HUB */}
-                        <div style={{ marginTop: '5px', padding: '15px', backgroundColor: '#fdfcfe', border: '1px solid #e9d5ff', borderRadius: '12px', marginBottom: '15px' }}>
-                            <div style={{ fontSize: '13px', fontWeight: 'bold', color: '#7e22ce', marginBottom: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                                <span>🎯 MARKETING STRATEGY HUB</span>
-                                <span style={{ fontSize: '10px', backgroundColor: '#faf5ff', padding: '2px 8px', borderRadius: '10px', border: '1px solid #d8b4fe' }}>
-                                    📅 Today's Theme: {[
-                                        "Omni Excellence (General)", 
-                                        "AI & Tech Innovation", 
-                                        "CCTV & Security Systems", 
-                                        "IT Solutions & Consulting", 
-                                        "Structured Cabling (Rough-in)", 
-                                        "HR & Staffing Services", 
-                                        "Trending Future Tech"
-                                    ][new Date().getDay()]}
-                                </span>
+                              {/* WEEKLY BLUEPRINT PLANNER */}
+                        <div style={{ marginTop: '5px', padding: '15px', backgroundColor: '#fdfcfe', border: '1px solid #c084fc', borderRadius: '12px', marginBottom: '15px' }}>
+                            <div style={{ fontSize: '14px', fontWeight: '800', color: '#7e22ce', marginBottom: '12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <span>🗓️ WEEKLY MARKETING BLUEPRINT</span>
+                                    <span style={{ fontSize: '10px', backgroundColor: '#f3e8ff', color: '#7e22ce', padding: '2px 8px', borderRadius: '10px' }}>7 Pillars</span>
+                                </div>
+                                <button 
+                                    onClick={async () => {
+                                        setIsGeneratingWeekly(true);
+                                        await fetch('/api/admin/weekly_drafts'); // Triggers generation
+                                        setTimeout(() => setIsGeneratingWeekly(false), 2000);
+                                    }}
+                                    disabled={isGeneratingWeekly}
+                                    style={{ fontSize: '10px', border: 'none', background: 'none', color: '#9333ea', cursor: 'pointer', textDecoration: 'underline', fontWeight: 'bold' }}
+                                >
+                                    {isGeneratingWeekly ? '✨ Generating...' : '🔄 Refresh All Pillars'}
+                                </button>
+                            </div>
+                            
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '300px', overflowY: 'auto', paddingRight: '5px' }} className="scrollbar-hidden">
+                                {[
+                                    { id: '25k_promo', label: '🤖 AI & Tech Expo', icon: '⚡' },
+                                    { id: 'security', label: '🛡️ CCTV & Security', icon: '👁️' },
+                                    { id: 'it_solutions', label: '🔌 IT Infra Solutions', icon: '🏢' },
+                                    { id: 'cabling', label: '🏗️ Structured Cabling', icon: '🧵' },
+                                    { id: 'hr_services', label: '👔 HR & Staffing', icon: '🤝' },
+                                    { id: 'trending', label: '🔥 Future Trends', icon: '🚀' },
+                                    { id: 'general', label: '🏢 Receptionist Excellence', icon: '🌟' }
+                                ].map(pillar => {
+                                    const draft = weeklyDrafts[pillar.id];
+                                    const isSelected = selectedPillar === pillar.id;
+                                    return (
+                                        <div 
+                                            key={pillar.id}
+                                            onClick={() => {
+                                                setSelectedPillar(pillar.id);
+                                                if (draft) {
+                                                    setDraftContent(draft.draft);
+                                                    setImageSeed(draft.seed);
+                                                    setImageKeyword(draft.keyword);
+                                                } else {
+                                                    handleSuggestPost(pillar.id);
+                                                }
+                                            }}
+                                            style={{ 
+                                                padding: '10px', 
+                                                borderRadius: '10px', 
+                                                backgroundColor: isSelected ? '#faf5ff' : 'white', 
+                                                border: isSelected ? '2px solid #a855f7' : '1px solid #f3e8ff',
+                                                cursor: 'pointer',
+                                                transition: 'all 0.2s',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '12px'
+                                            }}
+                                        >
+                                            <div style={{ fontSize: '20px' }}>{pillar.icon}</div>
+                                            <div style={{ flex: 1 }}>
+                                                <div style={{ fontSize: '12px', fontWeight: '800', color: isSelected ? '#7e22ce' : '#4b5563' }}>{pillar.label}</div>
+                                                <div style={{ fontSize: '10px', color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '180px' }}>
+                                                    {draft ? draft.draft : 'Waiting for AI strategy...'}
+                                                </div>
+                                            </div>
+                                            <div style={{ fontSize: '10px', fontWeight: 'bold', color: draft ? '#10b981' : '#f59e0b' }}>
+                                                {draft ? '✅ READY' : '⏳ PENDING'}
+                                            </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
                             
                             {/* CUSTOM CONTEXT INPUT */}
-                            <div style={{ marginBottom: '12px' }}>
+                            <div style={{ marginTop: '12px', display: 'flex', gap: '8px' }}>
                                 <input 
                                     type="text" 
-                                    placeholder="Add specific context (e.g. Solar Promo CDO)..." 
+                                    placeholder="Add specific context (e.g. CDO Solar Branch)..." 
                                     value={customContext}
                                     onChange={(e) => setCustomContext(e.target.value)}
-                                    style={{ width: '100%', padding: '8px 12px', borderRadius: '6px', border: '1px solid #e9d5ff', fontSize: '12px', outline: 'none' }}
+                                    style={{ flex: 1, padding: '8px 12px', borderRadius: '6px', border: '1px solid #e9d5ff', fontSize: '11px', outline: 'none' }}
                                 />
+                                <button 
+                                    onClick={() => handleSuggestPost(selectedPillar || 'trending')}
+                                    style={{ padding: '8px 12px', backgroundColor: '#7c3aed', color: 'white', border: 'none', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer' }}
+                                >🎨 Re-Tailor</button>
                             </div>
-
-                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
-                                <button onClick={() => handleSuggestPost('25k_promo')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === '25k_promo' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === '25k_promo' ? '#f5f3ff' : 'white' }}>🤖 AI & Tech</button>
-                                <button onClick={() => handleSuggestPost('security')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'security' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'security' ? '#f5f3ff' : 'white' }}>🛡️ CCTV & Security</button>
-                                <button onClick={() => handleSuggestPost('it_solutions')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'it_solutions' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'it_solutions' ? '#f5f3ff' : 'white' }}>🔌 IT Solutions</button>
-                                <button onClick={() => handleSuggestPost('cabling')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'cabling' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'cabling' ? '#f5f3ff' : 'white' }}>🏗️ Cabling</button>
-                                <button onClick={() => handleSuggestPost('hr_services')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'hr_services' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'hr_services' ? '#f5f3ff' : 'white' }}>👔 HR Services</button>
-                                <button onClick={() => handleSuggestPost('trending')} style={{ padding: '8px', borderRadius: '6px', fontSize: '11px', fontWeight: 'bold', cursor: 'pointer', border: selectedPillar === 'trending' ? '2px solid #7e22ce' : '1px solid #e9d5ff', backgroundColor: selectedPillar === 'trending' ? '#f5f3ff' : 'white' }}>🔥 Trending</button>
+                        </div>
+��� Trending</button>
                             </div>
                         </div>
                         
@@ -655,7 +722,7 @@ const App = () => {
                     {/* Right: Chat UI */}
                     <div className="admin-chat-container" style={{ width: '100%', maxWidth: '350px', flexGrow: 1, height: '400px', flexShrink: 0, backgroundColor: 'white', border: '1px solid #e2e8f0', borderRadius: '12px', boxShadow: '0 4px 6px rgba(0,0,0,0.05)', display: 'flex', flexDirection: 'column', overflow: 'hidden', minWidth: 0 }}>
                         <div style={{ backgroundColor: '#0f172a', color: 'white', padding: '15px', fontWeight: 'bold', textAlign: 'center', fontSize: '16px' }}>
-                            🤖 Omni Command Chat
+                            🤖 Receptionist Command Chat
                         </div>
                         <div ref={scrollContainerRef} className="scrollbar-hidden" style={{ flex: 1, padding: '15px', overflowY: 'auto', backgroundColor: '#f8fafc', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                             {messages.map((m, i) => (
@@ -665,7 +732,7 @@ const App = () => {
                                     </div>
                                 </div>
                             ))}
-                            {isLoading && <div style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic', marginLeft: '10px' }}>Omni is typing...</div>}
+                            {isLoading && <div style={{ fontSize: '11px', color: '#94a3b8', fontStyle: 'italic', marginLeft: '10px' }}>Receptionist is typing...</div>}
                             <div ref={messagesEndRef} />
                         </div>
                         <form onSubmit={sendMessage} style={{ display: 'flex', padding: '15px', borderTop: '1px solid #e2e8f0', backgroundColor: 'white' }}>
@@ -723,7 +790,7 @@ const App = () => {
                         }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}>
                                 <span style={{ fontSize: '18px' }}>🏹</span>
-                                <strong style={{ color: '#1e40af', fontSize: '14px' }}>Omni-Hunter Quick Guide</strong>
+                                <strong style={{ color: '#1e40af', fontSize: '14px' }}>Digital Receptionist Quick Guide</strong>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '11px', color: '#1e3a8a' }}>
                                 <div style={{ backgroundColor: '#fff', padding: '10px', borderRadius: '8px', border: '1px solid #dbeafe' }}>
@@ -800,7 +867,7 @@ const App = () => {
                                         {searchTerm ? 'No leads match your search' : 'Your Lead Tracker is ready'}
                                     </div>
                                     <div style={{ color: '#94a3b8', fontSize: '12px', marginBottom: '25px' }}>
-                                        {searchTerm ? 'Try a different name or ID.' : 'Omni is listening for Facebook messages and comments. Sync your sheets to pull historical leads.'}
+                                        {searchTerm ? 'Try a different name or ID.' : 'Receptionist is listening for Facebook messages and comments. Sync your sheets to pull historical leads.'}
                                     </div>
                                     
                                     {apiErrors.length > 0 && (
@@ -1008,7 +1075,7 @@ const App = () => {
                                                             <input 
                                                                 id={`instr-${thread.customer_id}`}
                                                                 type="text" 
-                                                                placeholder="Omni Command..." 
+                                                                placeholder="Receptionist Command..." 
                                                                 style={{ flex: 1, fontSize: '11px', padding: '6px 10px', borderRadius: '6px 0 0 6px', border: '1px solid #cbd5e1', borderRight: 'none' }}
                                                             />
                                                             <button 
@@ -1166,7 +1233,7 @@ const App = () => {
                             
                             <div style={{ textAlign: 'center', marginBottom: '25px' }}>
                                 <div style={{ fontSize: '48px', marginBottom: '15px' }}>📲</div>
-                                <h2 style={{ fontSize: '24px', fontWeight: '900', color: '#0f172a', marginBottom: '10px' }}>Install Sethcon Omni</h2>
+                                <h2 style={{ fontSize: '24px', fontWeight: '900', color: '#0f172a', marginBottom: '10px' }}>Install Sethcon Digital Receptionist</h2>
                                 <p style={{ fontSize: '14px', color: '#64748b' }}>Access the Admin Hub like a native mobile app without downloading any APK.</p>
                             </div>
 

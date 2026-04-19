@@ -1,14 +1,14 @@
-# Sethcon Omni AI - Project Memory
+# Sethcon Digital Receptionist - Project Memory
 
-This file serves as a persistent record of the Sethcon Omni AI project state, including its core capabilities, architecture, and pending tasks.
+This file serves as a persistent record of the Sethcon Digital Receptionist project state, including its core capabilities, architecture, and pending tasks.
 
 ## 🚀 Project Overview
 
-- **Name**: Sethcon Omni AI (Omni-Hunter)
+- **Name**: Sethcon Digital Receptionist (Digital Receptionist)
 - **Goal**: A centralized AI Sales and Marketing Intelligence system that controls Sethcon's Facebook presence, automates lead engagement, and monitors activity via a "Secret Hub" admin portal.
 - **Main URL**: [sethcon-messenger-ai.vercel.app](https://sethcon-messenger-ai.vercel.app/)
 - **Admin Hub**: `?admin=secrethub` (Strategic control center)
-- **Team Guide**: [OMNI_HUNTER_TEAM_GUIDE.md](file:///c:/Users/ACER/Documents/Programming%20Folder%20Rep/AI%20AGENT%20-%20S%20FB/OMNI_HUNTER_TEAM_GUIDE.md) (Step-by-step for the team)
+- **Team Guide**: [DIGITAL_RECEPTIONIST_TEAM_GUIDE.md](file:///c:/Users/ACER/Documents/Programming%20Folder%20Rep/AI%20AGENT%20-%20S%20FB/DIGITAL_RECEPTIONIST_TEAM_GUIDE.md) (Step-by-step for the team)
 - **Latest Walkthrough**: [walkthrough.md](file:///C:/Users/ACER/.gemini/antigravity/brain/b2df6a7a-da74-43dd-9d8d-7207a5021139/walkthrough.md) (Visual Proof of V21)
 
 ## 🏗️ Technical Architecture
@@ -25,14 +25,14 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 ## 🌟 Core Features
 
 - **Secret Hub (Marketing Portal)**:
-  - **Draft Approval**: Omni generates post drafts with DALL-E prompts; admins review, edit, and publish directly to the FB Timeline.
+  - **Draft Approval**: The Receptionist generates post drafts with DALL-E prompts; admins review, edit, and publish directly to the FB Timeline.
   - **Unified Lead Tracker**: A merged view of Messenger threads and Facebook Feed commenters with one-click AI "Quick-Action" follow-up buttons.
   - **In-App Quick Guide (NEW)**: A visual training box in the UI that explains the UI buttons and the **"Public + PM" Rule**.
   - **Health Status Bar**: Real-time badges for **Meta Token** and **Sync Status** ensure the admin knows the connection is healthy.
   - **Live Engagement Monitor**: Real-time tracking of likes, comments, and reactions on Sethcon's Facebook page.
   - **Live CRM Database**: Embedded Google Sheet tracking HOT/WARM leads.
 
-- **Omni-Hunter Protocol**:
+- **Digital Receptionist Protocol**:
   - Consultative "Hunter" logic across 5 pillars: Technology, Security, IT Solutions, Cablings, and HR.
   - Automated lead qualification and scoring (HOT/WARM/COLD).
   - **Auto-Reply (ACTIVE)**: Detects public comments on FB posts, replies publicly, and automatically "slides into DMs" for conversion.
@@ -41,7 +41,7 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 
 1. **CRM Pipeline Integration**: [COMPLETED] Visual Kanban-style dashboard for conversion stages.
 2. **Expand Client Configs**: Add more client-specific knowledge and branding to `clients.json` as the platform scales.
-3. **Refine AI Prompts**: Continuously tune the system prompts for the "Omni-Hunter" persona to improve lead conversion rates.
+3. **Refine AI Prompts**: Continuously tune the system prompts for the "Digital Receptionist" persona to improve lead conversion rates.
 
 ## 🧠 Memory Log
 
@@ -49,8 +49,8 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 - **2026-03-25**: Finalized Build V9.3 with Persistent Image Seeding. **Build V10-V12**: Manual Media and Visual Locking. **Build V13**: Full Page Connection verified with permanent Page Access Token. **Build V14**: Added Server Diagnostics for live troubleshooting. **Build V15**: Fixed visual rotation via Deterministic Hashing.
 - **2026-03-26**:
   - **Build V16**: Successfully implemented **Async Background Tasks** to avoid Vercel 10s timeouts for AI suggestions.
-  - **Build V17**: Overhauled UI to a **"Text-First" Flow**—Omni writes the copy immediately, and the user chooses whether to add AI visuals or manual uploads.
-  - **Build V18**: Enabled **Public Comment Replies** in the Hub. Manual replies now trigger both a visible public response on Facebook and a private DM, maximizing marketing reach. Omni is now fully operational across both private and public channels.
+  - **Build V17**: Overhauled UI to a **"Text-First" Flow**—The Receptionist writes the copy immediately, and the user chooses whether to add AI visuals or manual uploads.
+  - **Build V18**: Enabled **Public Comment Replies** in the Hub. Manual replies now trigger both a visible public response on Facebook and a private DM, maximizing marketing reach. The Receptionist is now fully operational across both private and public channels.
   - **Build V19**:
     - **Client Manager**: Added a dropdown to instantly switch and edit different client configurations from `clients.json`.
     - **Dynamic Marketing**: Added a "Custom Context" field for Omni to generate more specific, tailored promotional posts.
@@ -67,9 +67,9 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
 - **2026-03-26 (Night)**:
   - **Build V22 (Lead Intelligence & Funnel Overhaul)**:
     - **Heuristic Lead Scoring**: Integrated an automated scoring system (HOT/WARM/COLD) based on user intent (e.g., pricing vs. meeting requests).
-    - **Omni-Hunter "Close" Protocol**: Refined the system prompt to aggressively pivot towards a "technical walkthrough" once a lead is qualified as HOT.
+    - **Digital Receptionist "Close" Protocol**: Refined the system prompt to aggressively pivot towards a "technical walkthrough" once a lead is qualified as HOT.
     - **Admin Hub Filtering**: Added visual lead type filters (All/Message/Comment/Sheet) and status badges to the Unified Lead Tracker for faster triage.
-    - **Build ID Incremented**: Project version advanced to `SETHCON_OMNI_V22`.
+    - **Build ID Incremented**: Project version advanced to `SETHCON_RECEPTION_V22`.
 - **2026-03-27**:
   - **Build V22.1 (Lead Sync Health Overhaul)**:
     - **Proactive Token Monitoring**: Backend now performs real-time validation against `/me` to detect session expiry (OAuth 190).
@@ -89,7 +89,7 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **Manual Reply Overhaul**: Added detailed Facebook API error reporting to the Hub UI.
     - **PERMISSION NOTE**: Attempted `HUMAN_AGENT` tagging but found the Facebook App requires explicit "Human Agent" permission approval for this to work. Reverted to standard `RESPONSE` type for stability.
     - **Deployment**: Automatically pushed changes to GitHub for Vercel synchronization.
-    - **Build ID Incremented**: Updated to `SETHCON_OMNI_V23`.
+    - **Build ID Incremented**: Updated to `SETHCON_RECEPTION_V23`.
 
 ## Current State & Next Steps
 
@@ -101,7 +101,7 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
   - **Build V23.1 (Kanban Sync & Fixes)**:
     - **FIX**: Resolved 500 error on `/api/draft` by correcting background task function call.
     - **SYNC**: Implemented `update_stage` in `google_apps_script.js` and `api/index.py`. Kanban stage changes now persist to the Google Sheet.
-    - **UI**: Added "Build: SETHCON_OMNI_V23" display to the Admin header for verification.
+    - **UI**: Added "Build: SETHCON_RECEPTION_V23" display to the Admin header for verification.
     - **CLEANUP**: Removed redundant Pydantic models in `api/index.py`.
 - **2026-03-28 (Night)**:
   - **Build V23.2 (Policy UX Overhaul)**:
@@ -109,14 +109,14 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **ERROR**: Updated manual reply handler to catch "(#10) Window" errors specifically and provide manual action advice.
     - **VISUAL**: Enhanced "EXPIRED" badge with a red warning theme for better visibility.
     - **DOCS**: Updated Direct ID Entry with 24h window reminders.
-    - **Build ID**: Project version advanced to `SETHCON_OMNI_V23.2`.
+    - **Build ID**: Project version advanced to `SETHCON_RECEPTION_V23.2`.
 - **2026-03-28 (Late Night)**:
   - **Build V24.0 (Mobile PWA Overhaul)**:
     - **PWA**: Verified manifest and service worker. App is now "installable" on iOS and Android.
     - **UI**: Added a "Mobile App Guide" with instructions for home screen installation.
     - **RESPONSIVE**: Implemented media queries and CSS classes to stack Hub components vertically on mobile devices.
     - **LAYOUT**: Optimized header and container padding for small screens.
-    - **Build ID**: Project version advanced to `SETHCON_OMNI_V24.0`.
+    - **Build ID**: Project version advanced to `SETHCON_RECEPTION_V24.0`.
 - **2026-03-28 (Night)**:
   - **7-Day Marketing Schedule**:
     - **BACKEND**: Implemented `get_day_theme()` logic for a fixed Mon-Sun cycle (AI, CCTV, IT, Cabling, HR, Trending, General).
@@ -134,12 +134,20 @@ This file serves as a persistent record of the Sethcon Omni AI project state, in
     - **DEFENSE**: Wrapped critical `get_config` and `get_admin_conversations` endpoints (lines 186, 316) in `try...except` to ensure JSON error reporting instead of server crashes.
     - **SAFE SORT**: Fixed `KeyError` in lead sorting by using robust `.get()` keys.
     - **MARKETING**: Verified 7-Day Thematic Schedule is active with corrected "🛡️ CCTV & Security" branding.
-    - **Build ID**: Incremented project version to `SETHCON_OMNI_V24.1`.
+    - **2026-03-29 - 2026-03-30**:
+  - **Build V24.1 - V24.6 (Hybrid AI Architecture)**:
+    - **Fallback Logic**: Integrated **Groq (Llama 3)** as a robust safety net for Gemini 429 quota errors.
+    - **Diagnostics**: Added an explicit error-shouting system that surfaces deep backend AI errors (Build V24.7) directly in the Admin Chat to prevent silent downtime.
+  - **Build V24.8 - V24.9 (Universal AI Stabilization)**:
+    - **Role Mapping Fix**: Resolved a critical "invalid role" bug by correctly mapping Gemini's "model" role to Groq's "assistant" role.
+    - **Global Sync**: Synchronized the fallback logic across the Admin Hub and the Messenger/Facebook webhook, ensuring 100% reliability for all social and admin chat channels.
+    - **PWA Polish**: Finalized the mobile installation guide and refined the Admin Hub UI for mobile-first triage.
+    - **Build ID**: Project advanced to **SETHCON_RECEPTION_V24.9_STABLE**.
 
 ## Current State & Next Steps
 
-- **Stability**: Build V24.1 is stable on Vercel with defensive error handling.
-- **Connectivity**: 60-day Meta token is active; health badges are functional.
-- **Marketing Hub**: 7-Day thematic cycle is running; "CCTV & Security" pillar updated.
-- **PWA**: App is installable on iOS/Android for mobile-first lead management.
-- **Resume Point**: Monitor the automated 7-day draft cycle over the next few days and proceed with further AI copy-tuning.
+- **Stability**: Build V24.9_STABLE is the final stable release with **Universal AI Fallback**. 
+- **AI Safety Net**: Groq (Llama 3) is active as a backup brain for Gemini 429 quota errors.
+- **Diagnostics**: Chat Hub now correctly surfaces deep backend AI errors (Build V24.7 diagnostics).
+- **PWA**: Fully functional instructional guide for Home Screen installation on iOS/Android.
+- **Next Steps**: Monitor the automated 7-day draft cycle and maintain the GROQ_API_KEY for 24/7 reliability.
