@@ -1366,10 +1366,10 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
                 break
             continue
 
-    # --- GROQ FALLBACK TRIGGER ---
+    # --- GROQ FALLBACK TRIGGER (Tier 1: 70B Model) ---
     if groq_client:
         try:
-            print("🚀 GROQ FALLBACK: Using Llama-3.3-70b...")
+            print("🚀 GROQ FALLBACK (TIER 1): Using Llama-3.3-70b...")
             completion = groq_client.chat.completions.create(
                 model="llama-3.3-70b-versatile",
                 messages=[
@@ -1382,10 +1382,27 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
             )
             return completion.choices[0].message.content
         except Exception as groq_err:
-            print(f"ERROR: Groq fallback also failed: {groq_err}")
-            last_error = f"Gemini Error: {last_error} | Groq Error: {str(groq_err)}"
+            print(f"WARNING: Groq Tier 1 failed. Trying Tier 2 (8B)... Error: {groq_err}")
+            try:
+                # TIER 2: Faster, smaller model with higher rate limits
+                print("🚀 GROQ FALLBACK (TIER 2): Using Llama-3.1-8b...")
+                completion = groq_client.chat.completions.create(
+                    model="llama-3.1-8b-instant",
+                    messages=[
+                        {"role": "system", "content": system_instruction},
+                        *[{"role": "assistant" if str(h.get("role", "")).lower() == "model" else "user", "content": h.get("content", "")} for h in history],
+                        {"role": "user", "content": user_message}
+                    ],
+                    max_tokens=600,
+                    temperature=0.7
+                )
+                return completion.choices[0].message.content
+            except Exception as tier2_err:
+                print(f"ERROR: Groq Tier 2 also failed: {tier2_err}")
+                last_error = f"Gemini/Groq70B Error: {last_error} | Groq8B Error: {str(tier2_err)}"
 
-    print(f"CRITICAL: All AI providers failed: {last_error}")
+    print(f"CRITICAL: All AI providers (Tier 1, 2, 3) failed: {last_error}")
+
     # Return a Professional "Busy" message instead of a technical error
     return "🤖 I am currently handling a high volume of technical inquiries but I have received your message. Please give me a moment to process your request and our team will be with you shortly! ✨"
 
