@@ -56,6 +56,17 @@ try:
 except Exception as e:
     print(f"CRITICAL: Failed to load global settings: {e}")
 
+# --- PERSISTENT STATE (In-Memory for Vercel) ---
+CURRENT_DRAFT = None
+CURRENT_IMAGE_SEED = 0
+MARKETING_GROUP_ID = "26113383558323577" # Default Admin
+MAX_LIVE_EVENTS = 50
+LIVE_EVENTS = []
+MESSENGER_HISTORY = {} # {sender_id: [messages]}
+USER_PROFILES = {} # {sender_id: {first_name: "name"}}
+MAX_HISTORY = 10
+LAST_EVENT_TIME = time.time()
+
 # --- GLOBAL ERROR HANDLER ---
 from fastapi.responses import JSONResponse
 @app.exception_handler(Exception)
