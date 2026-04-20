@@ -1370,7 +1370,6 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
     if groq_client:
         try:
             print("🚀 GROQ FALLBACK: Using Llama-3.3-70b...")
-            prompt_context = f"{system_instruction}\n\nUSER MESSAGE: {user_message}"
             completion = groq_client.chat.completions.create(
                 model="llama-3.3-70b-versatile",
                 messages=[
@@ -1378,7 +1377,7 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
                     *[{"role": "assistant" if str(h.get("role", "")).lower() == "model" else "user", "content": h.get("content", "")} for h in history],
                     {"role": "user", "content": user_message}
                 ],
-                max_tokens=500,
+                max_tokens=600,
                 temperature=0.7
             )
             return completion.choices[0].message.content
@@ -1386,8 +1385,9 @@ async def get_ai_response(user_message: str, history: list = [], system_instruct
             print(f"ERROR: Groq fallback also failed: {groq_err}")
             last_error = f"Gemini Error: {last_error} | Groq Error: {str(groq_err)}"
 
-    print(f"CRITICAL: All AI providers (Gemini & Groq) failed: {last_error}")
-    return f"🤖 The Receptionist is having extreme technical difficulty. Error: {last_error[:100]}"
+    print(f"CRITICAL: All AI providers failed: {last_error}")
+    # Return a Professional "Busy" message instead of a technical error
+    return "🤖 I am currently handling a high volume of technical inquiries but I have received your message. Please give me a moment to process your request and our team will be with you shortly! ✨"
 
 def send_messenger_message(recipient_id: str, message_text: str, messaging_type: str = "RESPONSE", tag: str = None):
     """Sends a message back to the user via Facebook Send API."""
