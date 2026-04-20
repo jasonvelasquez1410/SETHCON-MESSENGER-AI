@@ -789,7 +789,7 @@ async def chat(request: ChatRequest):
         if not response and groq_client:
             try:
                 print(f"🚀 WEB GROQ FALLBACK: Try multiple Groq models for redundancy")
-                groq_models = ["llama-3.3-70b-versatile", "llama-3.1-70b-versatile", "llama3-70b-8192"]
+                groq_models = ["llama-3.3-70b-versatile", "llama-3.1-70b-versatile"]
                 groq_success = False
                 
                 for g_model in groq_models:
