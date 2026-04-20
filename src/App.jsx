@@ -1006,11 +1006,32 @@ const App = () => {
 
                             <span>📝 Final Post Preview</span>
 
-                            <span style={{ fontSize: '12px', backgroundColor: draftContent ? '#dcfce7' : '#fef3c7', color: draftContent ? '#166534' : '#92400e', padding: '4px 8px', borderRadius: '99px', fontWeight: 'normal' }}>
-
-                                {draftContent ? 'Ready to Publish' : '✨ AI Strategy in Progress...'}
-
+                                                        <span style={{ fontSize: '12px', backgroundColor: draftContent ? '#dcfce7' : '#fef3c7', color: draftContent ? '#166534' : '#92400e', padding: '4px 8px', borderRadius: '99px', fontWeight: 'normal' }}>
+                                {draftContent ? 'Ready to Publish' : '📅 AI Strategy in Progress...'}
                             </span>
+                            {draftContent && (
+                                <button 
+                                    onClick={handlePublish}
+                                    disabled={isPublishing}
+                                    style={{ 
+                                        marginLeft: 'auto',
+                                        backgroundColor: '#2563eb', 
+                                        color: 'white', 
+                                        border: 'none', 
+                                        borderRadius: '8px', 
+                                        padding: '8px 16px', 
+                                        fontSize: '14px', 
+                                        fontWeight: 'bold', 
+                                        cursor: 'pointer', 
+                                        display: 'flex', 
+                                        alignItems: 'center', 
+                                        gap: '8px',
+                                        boxShadow: '0 4px 6px rgba(37, 99, 235, 0.2)'
+                                    }}
+                                >
+                                    {isPublishing ? '⌛ Publishing...' : '🚀 Publish to Page'}
+                                </button>
+                            )}
 
                         </h2>
 
