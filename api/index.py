@@ -1291,24 +1291,49 @@ async def process_facebook_comment(value: dict):
 def publish_to_facebook_page(post_text: str, image_url: str = None):
     """Publishes a post (text or photo) directly to the Sethcon Facebook Page Timeline."""
     try:
-        # Sethcon Page ID: 111141923698627
+        page_id = "111141923698627" # Sethcon technologies
+        
         if image_url:
-            # Post as a Photo
-            url = f"https://graph.facebook.com/v19.0/111141923698627/photos"
-            payload = {
-                "url": image_url,
-                "caption": post_text,
-                "access_token": fb_page_access_token
-            }
+            # Check if it's a base64 data URI
+            if image_url.startswith("data:"):
+                import base64
+                import io
+                # Extract the base64 part
+                try:
+                    format, imgstr = image_url.split(';base64,')
+                    image_data = base64.b64decode(imgstr)
+                    
+                    # Post as a Photo using the 'source' parameter (file upload)
+                    url = f"https://graph.facebook.com/v19.0/{page_id}/photos"
+                    files = {
+                        'source': ('image.jpg', io.BytesIO(image_data), 'image/jpeg')
+                    }
+                    payload = {
+                        "caption": post_text,
+                        "access_token": fb_page_access_token
+                    }
+                    res = session.post(url, data=payload, files=files)
+                except Exception as b64e:
+                    print(f"ERROR: Failed to decode base64 image: {b64e}")
+                    return False
+            else:
+                # Standard PUBLIC URL post
+                url = f"https://graph.facebook.com/v19.0/{page_id}/photos"
+                payload = {
+                    "url": image_url,
+                    "caption": post_text,
+                    "access_token": fb_page_access_token
+                }
+                res = session.post(url, data=payload)
         else:
-            # Post as a standard Feed status
-            url = f"https://graph.facebook.com/v19.0/111141923698627/feed"
+            # Post as a standard Feed status (text only)
+            url = f"https://graph.facebook.com/v19.0/{page_id}/feed"
             payload = {
                 "message": post_text,
                 "access_token": fb_page_access_token
             }
+            res = session.post(url, data=payload)
         
-        res = session.post(url, data=payload)
         print(f"DEBUG: FB Publish Response: {res.text}")
         res.raise_for_status()
         return True
